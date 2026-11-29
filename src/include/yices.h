@@ -3599,7 +3599,7 @@ __YICES_DLLSPEC__ extern smt_status_t yices_check_context_with_interpolation(int
  * Error report:
  * if ctx's status is different from YICES_STATUS_SAT or YICES_STATUS_UNKNOWN
  *    code = CTX_INVALID_OPERATION
- * if ctx is not configured to support multiple checks
+ * if ctx is not configured to support multiple checks, or if ctx uses MCSAT
  *    code = CTX_OPERATION_NOT_SUPPORTED
  */
 __YICES_DLLSPEC__ extern int32_t yices_assert_blocking_clause(context_t *ctx);
