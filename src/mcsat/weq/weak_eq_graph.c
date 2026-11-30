@@ -143,6 +143,7 @@ void weq_graph_add_select_term(weq_graph_t* weq, term_t sel) {
  * pstore = update term that created the primary edge (the edge between this node and p)
  * s = secondary node
  * sstore = update term that created the secondary edge (the edge between this node and s)
+ * key = the representative term of the equality class of this node
  *
  * see Weakly Equivalent Arrays paper:
  * https://link.springer.com/chapter/10.1007/978-3-319-24246-0_8
@@ -152,7 +153,8 @@ typedef struct weq_graph_node_s {
   term_t pstore;
   struct weq_graph_node_s* s;
   term_t sstore;
-} weq_graph_node_t;  
+  term_t key;
+} weq_graph_node_t;
 
 /* Clear the weq_graph
  * Free the memory used for the graph nodes
@@ -173,12 +175,13 @@ void weq_graph_clear(weq_graph_t* weq) {
 
 /* Create a new weq_graph node
  */
-static inline weq_graph_node_t *weq_new_node() {
+static inline weq_graph_node_t *weq_new_node(term_t key) {
   weq_graph_node_t *n = safe_malloc(sizeof(weq_graph_node_t));
   n->p = NULL;
   n->pstore = NULL_TERM;
   n->s  = NULL;
   n->sstore = NULL_TERM;
+  n->key = key;
   return n;
 }
 
@@ -736,7 +739,7 @@ static weq_graph_node_t *weq_graph_get_node(weq_graph_t* weq, term_t t) {
   ptr_hmap_pair_t *v = ptr_hmap_find(&weq->fun_node_map, t_rep);
   if (v == NULL) {
     v = ptr_hmap_get(&weq->fun_node_map, t_rep);
-    weq_graph_node_t *n = weq_new_node();
+    weq_graph_node_t *n = weq_new_node(t_rep);
     v->val = n;
   }
 
@@ -1576,6 +1579,44 @@ bool weq_graph_is_all_assigned(weq_graph_t* weq) {
   return true;
 }
 
+/* Put the assigned array terms in array_terms and the assigned select
+ * terms in select_terms. Returns true if array_terms contains an update
+ * term and all the array terms have a value in the equality graph.
+ */
+static
+bool weq_graph_collect_assigned_terms(weq_graph_t* weq, ivector_t* array_terms,
+                                      ivector_t* select_terms) {
+  copy_uniques(array_terms, &weq->array_terms);
+  // filter array terms
+  filter_array_terms(weq, array_terms);
+  // store array terms according to heuristic score
+  int_array_sort2(array_terms->data, array_terms->size, weq->ctx, weq_graph_array_terms_compare);
+
+  copy_uniques(select_terms, &weq->select_terms);
+  // filter select terms
+  filter_select_terms(weq, select_terms, array_terms);
+
+  // store select terms according to heuristic score
+  int_array_sort2(select_terms->data, select_terms->size, weq->ctx, weq_graph_array_terms_compare);
+
+  // check if updates are present.
+  // also make sure that relevant array terms have been assigned values
+  bool ok = true;
+  bool updates_present = false;
+  uint32_t i;
+  term_table_t* terms = weq->ctx->terms;
+  for (i = 0; ok && i < array_terms->size; ++i) {
+    if (!eq_graph_term_has_value(weq->eq_graph, array_terms->data[i])) {
+       ok = false;
+    }
+    if (term_kind(terms, array_terms->data[i]) == UPDATE_TERM) {
+      updates_present = true;
+    }
+  }
+
+  return ok && updates_present;
+}
+
 /* The main method to check array conflicts. The conflict vector will
  * contain conflicting terms if an array conflict is found. It assumes
  * that all terms (assignable) present in the array_terms and
@@ -1587,54 +1628,89 @@ void weq_graph_check_array_conflict(weq_graph_t* weq, ivector_t* conflict) {
     return;
   }
 
-  bool ok = true;
+  bool ok;
   ivector_t array_terms, select_terms;
 
   init_ivector(&array_terms, 0);
-  copy_uniques(&array_terms, &weq->array_terms);
-  // filter array terms
-  filter_array_terms(weq, &array_terms);
-  // store array terms according to heuristic score
-  int_array_sort2(array_terms.data, array_terms.size, weq->ctx, weq_graph_array_terms_compare);
-  
   init_ivector(&select_terms, 0);
-  copy_uniques(&select_terms, &weq->select_terms);
-  // filter select terms
-  filter_select_terms(weq, &select_terms, &array_terms);
-
-  // store select terms according to heuristic score
-  int_array_sort2(select_terms.data, select_terms.size, weq->ctx, weq_graph_array_terms_compare);
-
-  // check if updates are present.
-  // also make sure that relevant array terms have been assigned values
-  bool updates_present = false;
-  uint32_t i;
-  term_table_t* terms = weq->ctx->terms;
-  for (i = 0; ok && i < array_terms.size; ++i) {
-    if (!eq_graph_term_has_value(weq->eq_graph, array_terms.data[i])) {
-       ok = false;
-    }
-    if (term_kind(terms, array_terms.data[i]) == UPDATE_TERM) {
-      updates_present = true;
-    }
-  }
+  ok = weq_graph_collect_assigned_terms(weq, &array_terms, &select_terms);
 
   (*weq->stats.array_terms) = array_terms.size;
   (*weq->stats.select_terms) = select_terms.size;
 
-  if (updates_present) {
-    if (ok) {
-      (*weq->stats.array_check_calls) ++;
+  if (ok) {
+    (*weq->stats.array_check_calls) ++;
 
-      weq_graph_array_build_weak_eq_graph(weq, &array_terms);
-      ok = weq_graph_array_read_over_write_check(weq, conflict, &select_terms); 
-    }
+    weq_graph_array_build_weak_eq_graph(weq, &array_terms);
+    ok = weq_graph_array_read_over_write_check(weq, conflict, &select_terms);
 
     if (ok) {
       ok = weq_graph_array_ext_check(weq, conflict, &array_terms, &select_terms);
     }
   }
-  
+
   delete_ivector(&select_terms);
   delete_ivector(&array_terms);
+}
+
+bool weq_graph_build_model_graph(weq_graph_t* weq, ivector_t* select_terms,
+                                 ivector_t* update_terms) {
+  term_table_t* terms = weq->ctx->terms;
+  ivector_t array_terms;
+  bool ok;
+  uint32_t i;
+
+  ivector_reset(select_terms);
+  ivector_reset(update_terms);
+  if (weq->array_terms.size == 0) {
+    return false;
+  }
+
+  init_ivector(&array_terms, 0);
+  ok = weq_graph_collect_assigned_terms(weq, &array_terms, select_terms);
+  if (ok) {
+    weq_graph_array_build_weak_eq_graph(weq, &array_terms);
+    for (i = 0; i < array_terms.size; ++ i) {
+      if (term_kind(terms, array_terms.data[i]) == UPDATE_TERM) {
+        ivector_push(update_terms, array_terms.data[i]);
+      }
+    }
+  } else {
+    ivector_reset(select_terms);
+  }
+  delete_ivector(&array_terms);
+
+  return ok;
+}
+
+/* Return the graph node of the equality class of arr, or NULL if the
+ * graph has no node for that class.
+ */
+static
+const weq_graph_node_t* weq_graph_find_node(weq_graph_t* weq, term_t arr) {
+  int_hmap_pair_t* rep;
+  ptr_hmap_pair_t* node;
+
+  if (weq_graph_get_term_value(weq, arr) == NULL) {
+    return NULL;
+  }
+
+  rep = int_hmap_find(&weq->val_id_term_map, weq_graph_get_term_value_id(weq, arr));
+  if (rep == NULL) {
+    return NULL;
+  }
+
+  node = ptr_hmap_find(&weq->fun_node_map, rep->val);
+  return node == NULL ? NULL : node->val;
+}
+
+term_t weq_graph_get_root_term(weq_graph_t* weq, term_t arr) {
+  const weq_graph_node_t* n = weq_graph_find_node(weq, arr);
+  return n == NULL ? NULL_TERM : weq_graph_get_rep(n)->key;
+}
+
+term_t weq_graph_get_root_term_at(weq_graph_t* weq, term_t arr,
+                                  uint32_t n, const term_t* idx) {
+  const weq_graph_node_t* node = weq_graph_find_node(weq, arr);
+  return node == NULL ? NULL_TERM : weq_graph_get_rep_at(weq, node, n, idx)->key;
 }
