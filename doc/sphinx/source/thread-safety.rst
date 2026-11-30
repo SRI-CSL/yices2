@@ -32,3 +32,19 @@ contexts in parallel without locking.
 You still have to ensure that distinct threads do not operate on the same
 context or model at the same time.
 
+Do not call :c:func:`yices_garbage_collect` while another thread uses a
+context. The garbage collector reads and changes the internal state of
+every live context, and many context operations do not take the global
+lock.
+
+The same rule applies while another thread runs one of these functions:
+
+- :c:func:`yices_check_formula`
+- :c:func:`yices_check_formulas`
+- :c:func:`yices_export_formula_to_dimacs`
+- :c:func:`yices_export_formulas_to_dimacs`
+
+Each of these functions uses an internal context. The garbage collector
+does not know about that context, so it can delete terms that the
+context uses.
+

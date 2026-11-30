@@ -2824,6 +2824,12 @@ __YICES_DLLSPEC__ extern uint32_t yices_num_posref_types(void);
  *    the set of roots.
  *
  * The function silently ignores any term t[i] or any type tau[j] that's not valid.
+ *
+ * In a thread-safe build, do not call this function while another thread
+ * uses a context, or runs yices_check_formula(s) or
+ * yices_export_formula(s)_to_dimacs. The garbage collector changes the
+ * state of every live context. It does not know about the internal context
+ * of yices_check_formula(s) and yices_export_formula(s)_to_dimacs.
  */
 __YICES_DLLSPEC__ extern void yices_garbage_collect(const term_t t[], uint32_t nt,
                                                     const type_t tau[], uint32_t ntau,

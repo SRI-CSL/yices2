@@ -366,3 +366,6 @@ types are automatically serialized by an internal locking mechanism.
    It is not safe for distinct threads to operate on the same context
    or model concurrently. It you want to do that, you have to implement
    your own locking mechanism.
+
+   Do not call :c:func:`yices_garbage_collect` while another thread uses
+   a context. See :ref:`thread_safe`.
