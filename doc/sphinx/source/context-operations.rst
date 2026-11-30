@@ -827,7 +827,9 @@ assert formulas, check satisfiability, and query the context's status.
    - If *ctx*'s status is not :c:enum:`YICES_STATUS_SAT` or :c:enum:`YICES_STATUS_UNKNOWN`,
      the function reports an error.
 
-   This function is not supported if the context's mode is *one-shot*.
+   This function is not supported if the context's mode is *one-shot*,
+   or if the context uses MCSAT. If the context uses MCSAT, the function
+   reports :c:enum:`CTX_OPERATION_NOT_SUPPORTED` for every status of *ctx*.
 
    The returned value is 0 if the operation succeeds or -1 otherwise.
 
@@ -837,7 +839,7 @@ assert formulas, check satisfiability, and query the context's status.
 
      -- error code: :c:enum:`CTX_INVALID_OPERATION`
 
-   - if *ctx*'s mode is *one-shot*
+   - if *ctx*'s mode is *one-shot*, or if *ctx* uses MCSAT
 
      -- error code: :c:enum:`CTX_OPERATION_NOT_SUPPORTED`
 

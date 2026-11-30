@@ -9085,7 +9085,13 @@ EXPORTED smt_status_t yices_context_status(context_t *ctx) {
  * Reset: remove all assertions and restore ctx's status to IDLE
  */
 EXPORTED void yices_reset_context(context_t *ctx) {
-  reset_context(ctx);
+  /*
+   * reset_context reads the term table (it re-maps true_term in the
+   * internalization table) and, for MCSAT, rebuilds the solver. Other threads
+   * may be growing the table, and garbage collection walks the structures
+   * that are reset here (issue #689).
+   */
+  MT_PROTECT_VOID(__yices_globals.lock, reset_context(ctx));
 }
 
 
@@ -9410,6 +9416,30 @@ static void context_clear_locked(context_t *ctx) {
   }
 }
 
+/*
+ * Same as context_clear_locked, for context_clear_unsat.
+ */
+static void context_clear_unsat_locked(context_t *ctx) {
+  if (ctx->mcsat != NULL) {
+    MT_PROTECT_VOID(__yices_globals.lock, context_clear_unsat(ctx));
+  } else {
+    context_clear_unsat(ctx);
+  }
+}
+
+/*
+ * Same as context_clear_locked, for context_cleanup after an interrupted
+ * check. On MCSAT, context_cleanup runs mcsat_clear. yices_garbage_collect
+ * also runs mcsat_clear on every live context (issue #689).
+ */
+static void context_cleanup_locked(context_t *ctx) {
+  if (ctx->mcsat != NULL) {
+    MT_PROTECT_VOID(__yices_globals.lock, context_cleanup(ctx));
+  } else {
+    context_cleanup(ctx);
+  }
+}
+
 EXPORTED int32_t yices_assert_formulas(context_t *ctx, uint32_t n, const term_t t[]) {
   int32_t code;
 
@@ -9432,7 +9462,7 @@ EXPORTED int32_t yices_assert_formulas(context_t *ctx, uint32_t n, const term_t 
 
   case YICES_STATUS_UNSAT:
     // try to remove assumptions
-    context_clear_unsat(ctx);
+    context_clear_unsat_locked(ctx);
     if (context_status(ctx) == YICES_STATUS_UNSAT) {
       // nothing to do
       return 0;
@@ -9477,10 +9507,22 @@ EXPORTED int32_t yices_assert_formulas(context_t *ctx, uint32_t n, const term_t 
  * Error report:
  * if ctx's status is different from SAT or UNKNOWN
  *    code = CTX_INVALID_OPERATION
- * if ctx is not configured to support multiple checks
+ * if ctx is not configured to support multiple checks, or if ctx uses MCSAT
  *    code = CTX_OPERATION_NOT_SUPPORTED
+ * if ctx uses MCSAT, the code is CTX_OPERATION_NOT_SUPPORTED for every status
  */
 EXPORTED int32_t yices_assert_blocking_clause(context_t *ctx) {
+  /*
+   * An MCSAT context does not use ctx->core, so there is no clause to add.
+   * Without this test, a debug build fails an assertion in
+   * assert_blocking_clause. A release build clears the MCSAT state, adds
+   * a clause to the unused ctx->core, and returns 0 (issue #689).
+   */
+  if (ctx->mcsat != NULL) {
+    set_error_code(CTX_OPERATION_NOT_SUPPORTED);
+    return -1;
+  }
+
   switch (context_status(ctx)) {
   case YICES_STATUS_UNKNOWN:
   case YICES_STATUS_SAT:
@@ -9690,7 +9732,7 @@ EXPORTED smt_status_t yices_check_context(context_t *ctx, const param_t *params)
 
   case YICES_STATUS_UNSAT:
     // remove assumptions if any
-    context_clear_unsat(ctx);
+    context_clear_unsat_locked(ctx);
     if (context_status(ctx) == YICES_STATUS_UNSAT) {
       // no assumptions removed: still unsat
       break;
@@ -9725,7 +9767,7 @@ EXPORTED smt_status_t yices_check_context(context_t *ctx, const param_t *params)
       stat = check_with_sat_delegate(ctx, delegate, exec_mode, 0, 0, NULL, NULL);
     }
     if (stat == YICES_STATUS_INTERRUPTED && context_supports_cleaninterrupt(ctx)) {
-      context_cleanup(ctx);
+      context_cleanup_locked(ctx);
     }
     break;
 
@@ -9801,7 +9843,7 @@ smt_status_t _o_yices_check_context_with_assumptions(context_t *ctx, const param
       return YICES_STATUS_ERROR;
     }
     // try to remove the previous assumptions if any
-    context_clear_unsat(ctx);
+    context_clear_unsat_locked(ctx);
     if (context_status(ctx) == YICES_STATUS_UNSAT) {
       return YICES_STATUS_UNSAT;
     }
@@ -9834,7 +9876,7 @@ smt_status_t _o_yices_check_context_with_assumptions(context_t *ctx, const param
     set_error_code((error_code_t) error);
   }
   if (stat == YICES_STATUS_INTERRUPTED && context_supports_cleaninterrupt(ctx)) {
-    context_cleanup(ctx);
+    context_cleanup_locked(ctx);
   }
 
   return stat;
