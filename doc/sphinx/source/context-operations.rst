@@ -828,7 +828,8 @@ assert formulas, check satisfiability, and query the context's status.
      the function reports an error.
 
    This function is not supported if the context's mode is *one-shot*,
-   or if the context uses MCSAT.
+   or if the context uses MCSAT. If the context uses MCSAT, the function
+   reports :c:enum:`CTX_OPERATION_NOT_SUPPORTED` for every status of *ctx*.
 
    The returned value is 0 if the operation succeeds or -1 otherwise.
 

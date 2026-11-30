@@ -32,7 +32,6 @@ int main(void) {
 
   config = yices_new_config();
   yices_set_config(config, "solver-type", "mcsat");
-  yices_set_config(config, "mode", "multi-checks");
   ctx = yices_new_context(config);
   yices_free_config(config);
 
