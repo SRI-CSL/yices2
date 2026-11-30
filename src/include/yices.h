@@ -546,6 +546,8 @@ __YICES_DLLSPEC__ extern void yices_delete_type_macro(int32_t id);
  *
  * yices_type_is_arithmetic(tau) returns true if tau is either int or real.
  *
+ * yices_type_is_ff is available since 2.8.1.
+ *
  * if tau not a valid type, the functions return false
  * and set the error report:
  *   code = INVALID_TYPE
@@ -556,6 +558,7 @@ __YICES_DLLSPEC__ extern int32_t yices_type_is_int(type_t tau);
 __YICES_DLLSPEC__ extern int32_t yices_type_is_real(type_t tau);
 __YICES_DLLSPEC__ extern int32_t yices_type_is_arithmetic(type_t tau);
 __YICES_DLLSPEC__ extern int32_t yices_type_is_bitvector(type_t tau);
+__YICES_DLLSPEC__ extern int32_t yices_type_is_ff(type_t tau);
 __YICES_DLLSPEC__ extern int32_t yices_type_is_tuple(type_t tau);
 __YICES_DLLSPEC__ extern int32_t yices_type_is_function(type_t tau);
 __YICES_DLLSPEC__ extern int32_t yices_type_is_scalar(type_t tau);
@@ -599,6 +602,27 @@ __YICES_DLLSPEC__ extern int32_t yices_compatible_types(type_t tau, type_t sigma
  *    type1 = tau
  */
 __YICES_DLLSPEC__ extern uint32_t yices_bvtype_size(type_t tau);
+
+#ifdef __GMP_H__
+/*
+ * Order of a finite-field type tau.
+ * - the order (a prime) is copied into the GMP integer 'order',
+ *   which must be initialized by the caller.
+ * - return 0 if this succeeds, -1 if there's an error.
+ * - if there's an error, order is not modified.
+ *
+ * Error report:
+ * if tau is not a valid type
+ *    code = INVALID_TYPE
+ *    type1 = tau
+ * if tau is not a finite-field type
+ *    code = FFTYPE_REQUIRED
+ *    type1 = tau
+ *
+ * Since 2.8.1.
+ */
+__YICES_DLLSPEC__ extern int32_t yices_ff_type_order(type_t tau, mpz_t order);
+#endif
 
 
 /*
@@ -2800,6 +2824,12 @@ __YICES_DLLSPEC__ extern uint32_t yices_num_posref_types(void);
  *    the set of roots.
  *
  * The function silently ignores any term t[i] or any type tau[j] that's not valid.
+ *
+ * In a thread-safe build, do not call this function while another thread
+ * uses a context, or runs yices_check_formula(s) or
+ * yices_export_formula(s)_to_dimacs. The garbage collector changes the
+ * state of every live context. It does not know about the internal context
+ * of yices_check_formula(s) and yices_export_formula(s)_to_dimacs.
  */
 __YICES_DLLSPEC__ extern void yices_garbage_collect(const term_t t[], uint32_t nt,
                                                     const type_t tau[], uint32_t ntau,
@@ -3575,8 +3605,9 @@ __YICES_DLLSPEC__ extern smt_status_t yices_check_context_with_interpolation(int
  * Error report:
  * if ctx's status is different from YICES_STATUS_SAT or YICES_STATUS_UNKNOWN
  *    code = CTX_INVALID_OPERATION
- * if ctx is not configured to support multiple checks
+ * if ctx is not configured to support multiple checks, or if ctx uses MCSAT
  *    code = CTX_OPERATION_NOT_SUPPORTED
+ * if ctx uses MCSAT, the code is CTX_OPERATION_NOT_SUPPORTED for every status
  */
 __YICES_DLLSPEC__ extern int32_t yices_assert_blocking_clause(context_t *ctx);
 

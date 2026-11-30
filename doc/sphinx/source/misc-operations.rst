@@ -454,5 +454,8 @@ The set of roots is constructed as follows:
    positive reference count and all the terms used in a model or
    context are preserved.
 
+   In a thread-safe build, do not call this function while another
+   thread uses a context. See :ref:`thread_safe`.
+
    This function silently ignore any element of array *t* and *tau* that's not a valid
    term or type.

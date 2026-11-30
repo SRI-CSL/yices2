@@ -1785,6 +1785,17 @@ static bool check_bvtype(type_table_t *tbl, type_t tau) {
   return true;
 }
 
+// Check whether tau is a finite-field type (tau is valid)
+static bool check_fftype(type_table_t *tbl, type_t tau) {
+  if (! is_ff_type(tbl, tau)) {
+    error_report_t *error = get_yices_error();
+    error->code = FFTYPE_REQUIRED;
+    error->type1 = tau;
+    return false;
+  }
+  return true;
+}
+
 // Check whether t is a valid term
 static bool check_good_term(term_manager_t *mngr, term_t t) {
   term_table_t *tbl;
@@ -7074,6 +7085,14 @@ int32_t _o_yices_type_is_bitvector(type_t tau) {
   return check_good_type(__yices_globals.types, tau) && is_bv_type(__yices_globals.types, tau);
 }
 
+EXPORTED int32_t yices_type_is_ff(type_t tau) {
+  MT_PROTECT(int32_t,  __yices_globals.lock, _o_yices_type_is_ff(tau));
+}
+
+int32_t _o_yices_type_is_ff(type_t tau) {
+  return check_good_type(__yices_globals.types, tau) && is_ff_type(__yices_globals.types, tau);
+}
+
 EXPORTED int32_t yices_type_is_tuple(type_t tau) {
   MT_PROTECT(int32_t,  __yices_globals.lock, _o_yices_type_is_tuple(tau));
 }
@@ -7166,6 +7185,40 @@ uint32_t _o_yices_bvtype_size(type_t tau) {
     return 0;
   }
   return bv_type_size(__yices_globals.types, tau);
+}
+
+
+/*
+ * Order of a finite-field type
+ * - copy it into order and return 0
+ * - return -1 if there's an error
+ *
+ * Error report:
+ * if tau is not a valid type
+ *    code = INVALID_TYPE
+ *    type1 = tau
+ * if tau is not a finite-field type
+ *    code = FFTYPE_REQUIRED
+ *    type1 = tau
+ */
+EXPORTED int32_t yices_ff_type_order(type_t tau, mpz_t order) {
+  MT_PROTECT(int32_t,  __yices_globals.lock, _o_yices_ff_type_order(tau, order));
+}
+
+int32_t _o_yices_ff_type_order(type_t tau, mpz_t order) {
+  if (! check_good_type(__yices_globals.types, tau) ||
+      ! check_fftype(__yices_globals.types, tau)) {
+    return -1;
+  }
+  assert(!ff_type_size_any(__yices_globals.types, tau));
+  if (! q_get_mpz(ff_type_size(__yices_globals.types, tau), order)) {
+    // LCOV_EXCL_START
+    // defensive: a finite-field order is always an integer
+    set_error_code(INTERNAL_EXCEPTION);
+    return -1;
+    // LCOV_EXCL_STOP
+  }
+  return 0;
 }
 
 
@@ -9032,7 +9085,13 @@ EXPORTED smt_status_t yices_context_status(context_t *ctx) {
  * Reset: remove all assertions and restore ctx's status to IDLE
  */
 EXPORTED void yices_reset_context(context_t *ctx) {
-  reset_context(ctx);
+  /*
+   * reset_context reads the term table (it re-maps true_term in the
+   * internalization table) and, for MCSAT, rebuilds the solver. Other threads
+   * may be growing the table, and garbage collection walks the structures
+   * that are reset here (issue #689).
+   */
+  MT_PROTECT_VOID(__yices_globals.lock, reset_context(ctx));
 }
 
 
@@ -9346,14 +9405,38 @@ static inline bool yices_assert_formulas_checks(uint32_t n, const term_t t[]) {
  * context_clear on an MCSAT context can run mcsat_pop (it removes the label
  * scope that an MCSAT check with assumptions leaves open after sat), and
  * mcsat_pop reads the term table. Take the global lock for that case, as
- * yices_push and yices_pop do. The lock is not recursive on POSIX, so this is for
- * callers that do not already hold it.
+ * yices_push and yices_pop do. The global lock is recursive, so this is also
+ * safe for callers that already hold it.
  */
 static void context_clear_locked(context_t *ctx) {
   if (ctx->mcsat != NULL) {
     MT_PROTECT_VOID(__yices_globals.lock, context_clear(ctx));
   } else {
     context_clear(ctx);
+  }
+}
+
+/*
+ * Same as context_clear_locked, for context_clear_unsat.
+ */
+static void context_clear_unsat_locked(context_t *ctx) {
+  if (ctx->mcsat != NULL) {
+    MT_PROTECT_VOID(__yices_globals.lock, context_clear_unsat(ctx));
+  } else {
+    context_clear_unsat(ctx);
+  }
+}
+
+/*
+ * Same as context_clear_locked, for context_cleanup after an interrupted
+ * check. On MCSAT, context_cleanup runs mcsat_clear. yices_garbage_collect
+ * also runs mcsat_clear on every live context (issue #689).
+ */
+static void context_cleanup_locked(context_t *ctx) {
+  if (ctx->mcsat != NULL) {
+    MT_PROTECT_VOID(__yices_globals.lock, context_cleanup(ctx));
+  } else {
+    context_cleanup(ctx);
   }
 }
 
@@ -9379,7 +9462,7 @@ EXPORTED int32_t yices_assert_formulas(context_t *ctx, uint32_t n, const term_t 
 
   case YICES_STATUS_UNSAT:
     // try to remove assumptions
-    context_clear_unsat(ctx);
+    context_clear_unsat_locked(ctx);
     if (context_status(ctx) == YICES_STATUS_UNSAT) {
       // nothing to do
       return 0;
@@ -9424,10 +9507,22 @@ EXPORTED int32_t yices_assert_formulas(context_t *ctx, uint32_t n, const term_t 
  * Error report:
  * if ctx's status is different from SAT or UNKNOWN
  *    code = CTX_INVALID_OPERATION
- * if ctx is not configured to support multiple checks
+ * if ctx is not configured to support multiple checks, or if ctx uses MCSAT
  *    code = CTX_OPERATION_NOT_SUPPORTED
+ * if ctx uses MCSAT, the code is CTX_OPERATION_NOT_SUPPORTED for every status
  */
 EXPORTED int32_t yices_assert_blocking_clause(context_t *ctx) {
+  /*
+   * An MCSAT context does not use ctx->core, so there is no clause to add.
+   * Without this test, a debug build fails an assertion in
+   * assert_blocking_clause. A release build clears the MCSAT state, adds
+   * a clause to the unused ctx->core, and returns 0 (issue #689).
+   */
+  if (ctx->mcsat != NULL) {
+    set_error_code(CTX_OPERATION_NOT_SUPPORTED);
+    return -1;
+  }
+
   switch (context_status(ctx)) {
   case YICES_STATUS_UNKNOWN:
   case YICES_STATUS_SAT:
@@ -9637,7 +9732,7 @@ EXPORTED smt_status_t yices_check_context(context_t *ctx, const param_t *params)
 
   case YICES_STATUS_UNSAT:
     // remove assumptions if any
-    context_clear_unsat(ctx);
+    context_clear_unsat_locked(ctx);
     if (context_status(ctx) == YICES_STATUS_UNSAT) {
       // no assumptions removed: still unsat
       break;
@@ -9672,7 +9767,7 @@ EXPORTED smt_status_t yices_check_context(context_t *ctx, const param_t *params)
       stat = check_with_sat_delegate(ctx, delegate, exec_mode, 0, 0, NULL, NULL);
     }
     if (stat == YICES_STATUS_INTERRUPTED && context_supports_cleaninterrupt(ctx)) {
-      context_cleanup(ctx);
+      context_cleanup_locked(ctx);
     }
     break;
 
@@ -9701,6 +9796,15 @@ static bool _o_unsat_core_check_assumptions(uint32_t n, const term_t a[]) {
 }
 
 /*
+ * These checks read the term table, which other threads may be growing
+ * (issue #698). The global lock is recursive, so this is also safe for
+ * callers that already hold it.
+ */
+static bool unsat_core_check_assumptions(uint32_t n, const term_t a[]) {
+  MT_PROTECT(bool, __yices_globals.lock, _o_unsat_core_check_assumptions(n, a));
+}
+
+/*
  * Check context with assumptions
  * - n = number of assumptions
  * - a[0] ... a[n-1] = n assumptions. All of them must be Boolean terms.
@@ -9710,7 +9814,7 @@ smt_status_t _o_yices_check_context_with_assumptions(context_t *ctx, const param
   smt_status_t stat;
   int32_t error;
 
-  if (!_o_unsat_core_check_assumptions(n, a)) {
+  if (!unsat_core_check_assumptions(n, a)) {
     return YICES_STATUS_ERROR; // Bad assumptions
   }
 
@@ -9739,7 +9843,7 @@ smt_status_t _o_yices_check_context_with_assumptions(context_t *ctx, const param
       return YICES_STATUS_ERROR;
     }
     // try to remove the previous assumptions if any
-    context_clear_unsat(ctx);
+    context_clear_unsat_locked(ctx);
     if (context_status(ctx) == YICES_STATUS_UNSAT) {
       return YICES_STATUS_UNSAT;
     }
@@ -9772,7 +9876,7 @@ smt_status_t _o_yices_check_context_with_assumptions(context_t *ctx, const param
     set_error_code((error_code_t) error);
   }
   if (stat == YICES_STATUS_INTERRUPTED && context_supports_cleaninterrupt(ctx)) {
-    context_cleanup(ctx);
+    context_cleanup_locked(ctx);
   }
 
   return stat;
