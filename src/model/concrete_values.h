@@ -540,6 +540,18 @@ extern value_t vtbl_mk_function(value_table_t *table, type_t tau, uint32_t n, va
  */
 extern value_t vtbl_mk_update(value_table_t *table, value_t f, uint32_t n, value_t *a, value_t v);
 
+/*
+ * Normal form of a function on a finite domain
+ * - if f is an update object, its type has a finite domain, and its maps
+ *   and default are canonical, return the object that vtbl_mk_function
+ *   gives for the same function
+ * - otherwise, return f
+ * Two update objects can denote one function on a finite domain. After
+ * this call, two equal functions are the same object, so a lookup by
+ * object finds them.
+ */
+extern value_t vtbl_normalize_finite_update(value_table_t *table, value_t f);
+
 
 /*
  * Create a constant function of type tau and value def
