@@ -2511,7 +2511,6 @@ typedef struct {
   int_hmap2_t function_value;
   pvector_t app_value_reservations;
   // Weak equivalence graph data, used when the problem has update terms
-  bool weq_active;
   ivector_t weq_selects;
   ivector_t weq_updates;
   // Map: (component root term, function type) -> base function value
@@ -2531,7 +2530,6 @@ void uf_model_builder_construct(uf_model_builder_t* builder, uf_plugin_t* uf, va
   init_int_hmap(&builder->function_term, 0);
   init_int_hmap2(&builder->function_value, 0);
   init_pvector(&builder->app_value_reservations, 0);
-  builder->weq_active = false;
   init_ivector(&builder->weq_selects, 0);
   init_ivector(&builder->weq_updates, 0);
   init_int_hmap2(&builder->weq_base, 0);
@@ -2585,16 +2583,6 @@ void uf_model_builder_remember_function_term(uf_model_builder_t* builder, term_t
 static
 value_t uf_model_builder_get_term_value(uf_model_builder_t* builder, term_t t);
 
-// Return the root term of the weak equivalence component of t, or NULL_TERM
-// if the model does not use the weak equivalence graph for t.
-static
-term_t uf_model_builder_weq_root(uf_model_builder_t* builder, term_t t) {
-  if (!builder->weq_active) {
-    return NULL_TERM;
-  }
-  return weq_graph_get_root_term(&builder->uf->weq_graph, t);
-}
-
 // Put the values of the n terms idx in args. Returns false if a term has no
 // value.
 static
@@ -2636,13 +2624,13 @@ value_t uf_model_builder_get_weq_base(uf_model_builder_t* builder, term_t root, 
 // index: the value of a select on one of them at that index, else a fresh
 // value that all of them share.
 static
-value_t uf_model_builder_apply_weq_points(uf_model_builder_t* builder, term_t t, type_t tau, value_t f) {
+value_t uf_model_builder_apply_weq_points(uf_model_builder_t* builder, term_t t, term_t root,
+                                          type_t tau, value_t f) {
   uf_plugin_t* uf = builder->uf;
   weq_graph_t* weq = &uf->weq_graph;
   term_table_t* terms = uf->ctx->terms;
   type_table_t* types = uf->ctx->types;
   type_t range = function_type_range(types, tau);
-  term_t root = weq_graph_get_root_term(weq, t);
   ivector_t args;
   uint32_t i, n;
 
@@ -2737,15 +2725,19 @@ value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t 
 
   init_ivector(&arguments, 0);
 
-  term_t weq_root = uf_model_builder_weq_root(builder, t);
+  term_t weq_root = weq_graph_get_root_term(&builder->uf->weq_graph, t);
   if (weq_root != NULL_TERM) {
     f_value = uf_model_builder_get_weq_base(builder, weq_root, fun_type);
   } else {
     f_value = make_fresh_function(&builder->maker, fun_type);
   }
+  // When the MCSAT solver returns sat, the model shall evaluate each
+  // assertion of the context to true.
+  //
+  // When the type has no fresh function left, the base is any function of
+  // the type. The updates below still give the array its points.
   if (f_value == null_value) {
-    delete_ivector(&arguments);
-    return null_value;
+    f_value = vtbl_mk_default(builder->vtbl, fun_type);
   }
 
   // Cache the fresh base function first to handle recursive calls that come
@@ -2767,7 +2759,7 @@ value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t 
   find = NULL; // invalidated once we recurse (int_hmap_get may resize the table)
 
   if (weq_root != NULL_TERM) {
-    f_value = uf_model_builder_apply_weq_points(builder, t, fun_type, f_value);
+    f_value = uf_model_builder_apply_weq_points(builder, t, weq_root, fun_type, f_value);
   }
 
   int_hmap_pair_t* first_app = int_hmap_find(&builder->app_term_first, function_id);
@@ -2888,8 +2880,8 @@ void uf_model_builder_apply_model_diseqs(uf_model_builder_t* builder) {
         !uf_plugin_get_function_id(uf, entry->lhs, &lhs_id) ||
         !uf_plugin_get_function_id(uf, entry->rhs, &rhs_id) ||
         lhs_id == rhs_id ||
-        uf_model_builder_weq_root(builder, entry->lhs) != NULL_TERM ||
-        uf_model_builder_weq_root(builder, entry->rhs) != NULL_TERM) {
+        weq_graph_get_root_term(&uf->weq_graph, entry->lhs) != NULL_TERM ||
+        weq_graph_get_root_term(&uf->weq_graph, entry->rhs) != NULL_TERM) {
       continue;
     }
 
@@ -3078,8 +3070,8 @@ void uf_model_builder_apply_search_diff_witnesses(uf_model_builder_t* builder) {
         !uf_plugin_get_function_id(uf, entry->lhs, &lhs_id) ||
         !uf_plugin_get_function_id(uf, entry->rhs, &rhs_id) ||
         lhs_id == rhs_id ||
-        uf_model_builder_weq_root(builder, entry->lhs) != NULL_TERM ||
-        uf_model_builder_weq_root(builder, entry->rhs) != NULL_TERM) {
+        weq_graph_get_root_term(&uf->weq_graph, entry->lhs) != NULL_TERM ||
+        weq_graph_get_root_term(&uf->weq_graph, entry->rhs) != NULL_TERM) {
       continue;
     }
 
@@ -3288,9 +3280,8 @@ void uf_plugin_build_model(plugin_t* plugin, model_t* model) {
   //
   // With update terms, the array values must follow the weak equivalence
   // graph, so that each store equality holds in the model.
-  builder.weq_active = weq_graph_build_model_graph(&uf->weq_graph, &builder.weq_selects,
-                                                   &builder.weq_updates);
-  if (builder.weq_active) {
+  if (weq_graph_build_model_graph(&uf->weq_graph, &builder.weq_selects,
+                                  &builder.weq_updates)) {
     // The fresh values of the weak equivalence model must differ from the
     // trail values. A fresh value maker only knows the values in the value
     // table, so put all the trail values there first.

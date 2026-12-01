@@ -1662,10 +1662,6 @@ bool weq_graph_build_model_graph(weq_graph_t* weq, ivector_t* select_terms,
 
   ivector_reset(select_terms);
   ivector_reset(update_terms);
-  if (weq->array_terms.size == 0) {
-    return false;
-  }
-
   init_ivector(&array_terms, 0);
   ok = weq_graph_collect_assigned_terms(weq, &array_terms, select_terms);
   if (ok) {
@@ -1676,6 +1672,8 @@ bool weq_graph_build_model_graph(weq_graph_t* weq, ivector_t* select_terms,
       }
     }
   } else {
+    // No graph: each query returns NULL_TERM
+    weq_graph_clear(weq);
     ivector_reset(select_terms);
   }
   delete_ivector(&array_terms);
