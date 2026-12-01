@@ -2982,8 +2982,6 @@ void uf_model_builder_apply_model_diseqs(uf_model_builder_t* builder) {
 
     lhs_value = vtbl_mk_update(builder->vtbl, lhs_value, arguments.size, arguments.data, lhs_range_value);
     rhs_value = vtbl_mk_update(builder->vtbl, rhs_value, arguments.size, arguments.data, rhs_range_value);
-    lhs_value = vtbl_normalize_finite_update(builder->vtbl, lhs_value);
-    rhs_value = vtbl_normalize_finite_update(builder->vtbl, rhs_value);
     {
       bool new_record;
 
@@ -3183,8 +3181,6 @@ void uf_model_builder_apply_search_diff_witnesses(uf_model_builder_t* builder) {
 
     lhs_fun_value = vtbl_mk_update(builder->vtbl, lhs_fun_value, arguments.size, arguments.data, lhs_app_value);
     rhs_fun_value = vtbl_mk_update(builder->vtbl, rhs_fun_value, arguments.size, arguments.data, rhs_app_value);
-    lhs_fun_value = vtbl_normalize_finite_update(builder->vtbl, lhs_fun_value);
-    rhs_fun_value = vtbl_normalize_finite_update(builder->vtbl, rhs_fun_value);
     uf_model_builder_reserve_app_value(builder, lhs_id, lhs_type, arguments.size, arguments.data, lhs_app_value);
     uf_model_builder_reserve_app_value(builder, rhs_id, rhs_type, arguments.size, arguments.data, rhs_app_value);
     {

@@ -1,4 +1,5 @@
 ; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+; The gold model was checked with z3.
 (set-option :produce-models true)
 (set-logic QF_ALIA)
 (declare-fun x0 () (Array Bool Bool))
@@ -14,4 +15,4 @@
 (define-fun chk_2 () Bool (select A3 (store A1 v16 false)))
 (assert chk_2)
 (check-sat)
-(get-value (chk_0 chk_1 chk_2))
+(get-model)

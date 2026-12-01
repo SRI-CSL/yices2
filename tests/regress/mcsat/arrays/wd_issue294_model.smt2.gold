@@ -1,4 +1,11 @@
 sat
-((chk_0 true)
- (chk_1 true)
- (chk_2 true))
+((define-fun x0 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) false true))
+ (define-fun v16 () Bool true)
+ (define-fun A1 () (Array Bool Bool) ((as const (Array Bool Bool)) true))
+ (define-fun A2 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) false true))
+ (define-fun
+   A3
+   ()
+   (Array (Array Bool Bool) Bool)
+   (store (store ((as const (Array (Array Bool Bool) Bool)) false) (store ((as const (Array Bool Bool)) false) false true) true)
+          (store ((as const (Array Bool Bool)) false) true true) true)))

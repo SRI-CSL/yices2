@@ -14,7 +14,6 @@
 #include "model/concrete_values.h"
 #include "terms/bv64_constants.h"
 #include "utils/hash_functions.h"
-#include "utils/int_hash_sets.h"
 #include "utils/int_array_sort.h"
 #include "utils/memalloc.h"
 
@@ -1455,31 +1454,14 @@ static value_t get_default_for_map(value_table_t *table, uint32_t n, value_t *a,
  * swapping.
  */
 static uint32_t swap_default_for_map(value_table_t *table, type_t tau, uint32_t n, value_t *a, value_t old_def, value_t new_def) {
+  value_t buffer[10];
+  value_t *aux;
   function_type_t *ft;
   map_hset_t *hset;
-  value_t *dom;
   uint32_t i, j, m, dsize;
   value_t k;
 
   assert(old_def != new_def);
-
-  ft = function_type_desc(table->type_table, tau);
-  m = ft->ndom; // function arity
-
-  dsize = card_of_domain_type(table->type_table, tau);
-  assert(dsize < UINT32_MAX); // i.e., dsize is the exact cardinality
-
-  /*
-   * Generate all the tuples in the domain of tau first. The generation of
-   * a tuple can look up a function object, and that lookup can use hset2
-   * (see equal_fun_value). Thus hset2 must not hold the maps of a yet.
-   * The caller swaps only when n >= dsize - n, so dsize <= 2n.
-   */
-  assert(dsize <= UINT32_MAX/(m * sizeof(value_t)));
-  dom = (value_t *) safe_malloc(dsize * m * sizeof(value_t));
-  for (i=0; i<dsize; i++) {
-    vtbl_gen_object_tuple(table, m, ft->domain, i, dom + i * m);
-  }
 
   // add all the current maps of a to hset2
   hset = get_hset2(table);
@@ -1487,6 +1469,18 @@ static uint32_t swap_default_for_map(value_table_t *table, type_t tau, uint32_t 
   for (i=0; i<n; i++) {
     hset_add_map(table, hset, a[i]);
   }
+
+  ft = function_type_desc(table->type_table, tau);
+  m = ft->ndom; // function arity
+
+  aux = buffer;
+  if (m > 10) {
+    assert(m < UINT32_MAX/sizeof(value_t));
+    aux = (value_t *) safe_malloc(m * sizeof(value_t));
+  }
+
+  dsize = card_of_domain_type(table->type_table, tau);
+  assert(dsize < UINT32_MAX); // i.e., dsize is the exact cardinality
 
   /*
    * scan all tuples in domain of tau
@@ -1497,9 +1491,10 @@ static uint32_t swap_default_for_map(value_table_t *table, type_t tau, uint32_t 
    */
   j = 0;
   for (i=0; i<dsize; i++) {
-    k = hset_find_map(table, hset, dom + i * m, m);
+    vtbl_gen_object_tuple(table, m, ft->domain, i, aux);
+    k = hset_find_map(table, hset, aux, m);
     if (k < 0) {
-      k = vtbl_mk_map(table, m, dom + i * m, old_def);
+      k = vtbl_mk_map(table, m, aux, old_def);
       a[j] = k;
       j ++;
     } else if (vtbl_map_result(table, k) != new_def) {
@@ -1508,7 +1503,9 @@ static uint32_t swap_default_for_map(value_table_t *table, type_t tau, uint32_t 
     }
   }
 
-  safe_free(dom);
+  if (m > 10) {
+    safe_free(aux);
+  }
 
   assert(j <= n);
   int_array_sort(a, j);
@@ -2487,10 +2484,7 @@ value_t vtbl_mk_function(value_table_t *table, type_t tau, uint32_t n, value_t *
 
   // if the function has finite domain and the default is something other than unknown
   // we may need more normalization
-  // The normalization compares the maps with the domain elements by object,
-  // so it needs canonical maps
-  if (type_has_finite_domain(table->type_table, tau) && !object_is_unknown(table, def) &&
-      canonical_array(table, a, n)) {
+  if (type_has_finite_domain(table->type_table, tau) && !object_is_unknown(table, def)) {
     n = normalize_finite_domain_function(table, tau, n, a, &def);
   }
 
@@ -2546,131 +2540,6 @@ value_t vtbl_mk_update(value_table_t *table, value_t f, uint32_t n, value_t *a, 
     !object_is_unknown(table, def);
 
   return int_htbl_get_obj(&table->htbl, (int_hobj_t*) &update_hobj);
-}
-
-
-/*
- * Normal form of the map object m: its arguments and its value in normal form
- * - return m if no part changes
- */
-static value_t vtbl_normalize_map(value_table_t *table, value_t m) {
-  value_t buffer[10];
-  value_t *args;
-  value_t v, w;
-  uint32_t i, n;
-  bool changed;
-
-  if (object_is_canonical(table, m)) {
-    return m;
-  }
-
-  // copy the parts: the recursive calls can move the table descriptors
-  n = vtbl_map(table, m)->arity;
-  args = buffer;
-  if (n > 10) {
-    args = (value_t *) safe_malloc(n * sizeof(value_t));
-  }
-  for (i=0; i<n; i++) {
-    args[i] = vtbl_map(table, m)->arg[i];
-  }
-  v = vtbl_map(table, m)->val;
-
-  changed = false;
-  for (i=0; i<n; i++) {
-    w = vtbl_normalize_finite_update(table, args[i]);
-    changed |= (w != args[i]);
-    args[i] = w;
-  }
-  w = vtbl_normalize_finite_update(table, v);
-  changed |= (w != v);
-  if (changed) {
-    m = vtbl_mk_map(table, n, args, w);
-  } else if (canonical_array(table, args, n) && object_is_canonical(table, w)) {
-    /*
-     * The normalization can mark a part canonical after m was made (see
-     * vtbl_normalize_finite_update). Then the bit of m is stale: set it
-     * with the rule of build_map_value.
-     */
-    set_bit(table->canonical, m);
-  }
-
-  if (n > 10) {
-    safe_free(args);
-  }
-
-  return m;
-}
-
-
-/*
- * Check whether two maps in a[0 ... n-1] have equal arguments
- */
-static bool maps_have_equal_args(value_table_t *table, uint32_t n, value_t *a) {
-  int_hset_t seen;
-  value_map_t *mp;
-  value_t key;
-  uint32_t i;
-  bool found;
-
-  init_int_hset(&seen, 0);
-  found = false;
-  for (i=0; !found && i<n; i++) {
-    mp = vtbl_map(table, a[i]);
-    // a map object with value true identifies the arguments
-    key = vtbl_mk_map(table, mp->arity, mp->arg, vtbl_mk_true(table));
-    found = !int_hset_add(&seen, key);
-  }
-  delete_int_hset(&seen);
-
-  return found;
-}
-
-
-value_t vtbl_normalize_finite_update(value_table_t *table, value_t f) {
-  value_t def, d;
-  value_t *maps;
-  type_t tau;
-  uint32_t i, n;
-  bool changed, canonical;
-
-  if (f == null_value || !object_is_update(table, f)) {
-    return f;
-  }
-
-  maps = vtbl_copy_update_maps(table, f, &def, &tau, &n);
-
-  // put the parts in normal form first
-  changed = false;
-  d = vtbl_normalize_finite_update(table, def);
-  changed |= (d != def);
-  for (i=0; i<n; i++) {
-    value_t m = vtbl_normalize_map(table, maps[i]);
-    changed |= (m != maps[i]);
-    maps[i] = m;
-  }
-
-  /*
-   * Two arguments that were different objects can be equal after the
-   * normalization. Then the update has two values at one point: keep f.
-   */
-  if ((changed && !maps_have_equal_args(table, n, maps)) ||
-      (!changed && type_has_finite_domain(table->type_table, tau))) {
-    canonical = object_is_canonical(table, d) && canonical_array(table, maps, n);
-    f = vtbl_mk_function(table, tau, n, maps, d);
-    /*
-     * The hash consing of functions and updates uses one hash and matches
-     * across the two kinds, so vtbl_mk_function can return an update
-     * object. That object is the only object with this normal form. When
-     * the parts are canonical, the normal form is unique to the function,
-     * so the object is canonical.
-     */
-    if (canonical && object_is_update(table, f)) {
-      set_bit(table->canonical, f);
-    }
-  }
-  safe_free(maps);
-
-  return f;
 }
 
 
@@ -3212,10 +3081,7 @@ value_t vtbl_find_function(value_table_t *table, type_t tau, uint32_t n, value_t
 
   // if the function has finite domain and the default is something other than unknown
   // we may need more normalization
-  // The normalization compares the maps with the domain elements by object,
-  // so it needs canonical maps
-  if (type_has_finite_domain(table->type_table, tau) && !object_is_unknown(table, def) &&
-      canonical_array(table, a, n)) {
+  if (type_has_finite_domain(table->type_table, tau) && !object_is_unknown(table, def)) {
     n = normalize_finite_domain_function(table, tau, n, a, &def);
   }
 
@@ -4044,17 +3910,9 @@ value_t vtbl_eval_eq(value_table_t *table, value_t a, value_t b) {
 
   assert(good_object(table, a) && good_object(table, b));
 
-  // A function can have more than one update object
-  a = vtbl_normalize_finite_update(table, a);
-  b = vtbl_normalize_finite_update(table, b);
-
   if (a == b) {
     v = vtbl_mk_true(table);
-  } else if (object_is_canonical(table, a) && object_is_canonical(table, b)) {
-    v = vtbl_mk_false(table);
-  } else if ((object_is_canonical(table, a) || object_is_canonical(table, b)) &&
-             !object_is_function(table, a) && !object_is_update(table, a) &&
-             !object_is_function(table, b) && !object_is_update(table, b)) {
+  } else if (object_is_canonical(table, a) || object_is_canonical(table, b)) {
     v = vtbl_mk_false(table);
   } else {
     /*
@@ -4105,43 +3963,7 @@ value_t vtbl_eval_array_eq(value_table_t *table, value_t *a, value_t *b, uint32_
  *
  * TODO(algebraic): algebraic numbers are not canonical!
  */
-static value_t eval_application(value_table_t *table, value_t f, uint32_t n, value_t *a);
-
 value_t vtbl_eval_application(value_table_t *table, value_t f, uint32_t n, value_t *a) {
-  value_t buffer[10];
-  value_t *b;
-  value_t j;
-  uint32_t i;
-  bool changed;
-
-  j = eval_application(table, f, n, a);
-  if (object_is_unknown(table, j) && !canonical_array(table, a, n)) {
-    /*
-     * An argument can be an update object for a function on a finite
-     * domain, and the map of f can use another object for that function.
-     * Normalize the arguments, and look up again.
-     */
-    b = buffer;
-    if (n > 10) {
-      b = (value_t *) safe_malloc(n * sizeof(value_t));
-    }
-    changed = false;
-    for (i=0; i<n; i++) {
-      b[i] = vtbl_normalize_finite_update(table, a[i]);
-      changed |= (b[i] != a[i]);
-    }
-    if (changed) {
-      j = eval_application(table, f, n, b);
-    }
-    if (n > 10) {
-      safe_free(b);
-    }
-  }
-
-  return j;
-}
-
-static value_t eval_application(value_table_t *table, value_t f, uint32_t n, value_t *a) {
   value_update_t *u;
   value_t j;
 

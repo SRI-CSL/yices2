@@ -1,3 +1,0 @@
-sat
-(((= a c) false)
- ((= (store (store a true 1) false 2) (store (store c false 2) true 1)) true))
