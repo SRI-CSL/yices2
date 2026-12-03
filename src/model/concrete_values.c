@@ -1476,7 +1476,7 @@ static uint32_t swap_default_for_map(value_table_t *table, type_t tau, uint32_t 
    * The caller swaps only when n >= dsize - n, so dsize <= 2n.
    */
   assert(m > 0 && dsize <= UINT32_MAX/(m * sizeof(value_t)));
-  dom = (value_t *) safe_malloc(dsize * m * sizeof(value_t));
+  dom = (value_t *) safe_malloc((size_t) dsize * m * sizeof(value_t));
   for (i=0; i<dsize; i++) {
     vtbl_gen_object_tuple(table, m, ft->domain, i, dom + i * m);
   }

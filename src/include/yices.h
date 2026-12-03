@@ -5361,7 +5361,7 @@ __YICES_DLLSPEC__ extern int32_t yices_model_make_mapping(model_t *model, uint32
  * - all descriptors must refer to values from the same model
  * - mappings must have the right arity and type-compatible argument/result values
  * - def must be type-compatible with fun_type's range
- * - two mappings with equal arguments must have equal results
+ * - two mappings with equal arguments must have results that are known to be equal
  *   (otherwise error code = MDL_CONSTRUCTION_FAILED)
  *
  * Returns 0 on success, -1 on error (sets error code).
@@ -5374,7 +5374,7 @@ __YICES_DLLSPEC__ extern int32_t yices_model_make_function(model_t *model, type_
  * Assign a function value built from mappings/default to an uninterpreted symbol.
  * - var must have function type and must not already have a value in model
  * - all descriptors must refer to values from the same model
- * - two mappings with equal arguments must have equal results
+ * - two mappings with equal arguments must have results that are known to be equal
  *   (otherwise error code = MDL_CONSTRUCTION_FAILED)
  *
  * Returns 0 on success, -1 on error (sets error code).
