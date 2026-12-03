@@ -1454,14 +1454,32 @@ static value_t get_default_for_map(value_table_t *table, uint32_t n, value_t *a,
  * swapping.
  */
 static uint32_t swap_default_for_map(value_table_t *table, type_t tau, uint32_t n, value_t *a, value_t old_def, value_t new_def) {
-  value_t buffer[10];
-  value_t *aux;
   function_type_t *ft;
   map_hset_t *hset;
+  value_t *dom;
   uint32_t i, j, m, dsize;
   value_t k;
 
   assert(old_def != new_def);
+
+  ft = function_type_desc(table->type_table, tau);
+  m = ft->ndom; // function arity
+
+  dsize = card_of_domain_type(table->type_table, tau);
+  assert(dsize < UINT32_MAX); // i.e., dsize is the exact cardinality
+
+  /*
+   * Generate all the tuples in the domain of tau first. When a domain type
+   * is a function type, the generation of a tuple makes function objects,
+   * and the hash consing of a function object can use hset2 (see
+   * equal_fun_value). Thus hset2 must not hold the maps of a yet.
+   * The caller swaps only when n >= dsize - n, so dsize <= 2n.
+   */
+  assert(m > 0 && dsize <= UINT32_MAX/(m * sizeof(value_t)));
+  dom = (value_t *) safe_malloc(dsize * m * sizeof(value_t));
+  for (i=0; i<dsize; i++) {
+    vtbl_gen_object_tuple(table, m, ft->domain, i, dom + i * m);
+  }
 
   // add all the current maps of a to hset2
   hset = get_hset2(table);
@@ -1469,18 +1487,6 @@ static uint32_t swap_default_for_map(value_table_t *table, type_t tau, uint32_t 
   for (i=0; i<n; i++) {
     hset_add_map(table, hset, a[i]);
   }
-
-  ft = function_type_desc(table->type_table, tau);
-  m = ft->ndom; // function arity
-
-  aux = buffer;
-  if (m > 10) {
-    assert(m < UINT32_MAX/sizeof(value_t));
-    aux = (value_t *) safe_malloc(m * sizeof(value_t));
-  }
-
-  dsize = card_of_domain_type(table->type_table, tau);
-  assert(dsize < UINT32_MAX); // i.e., dsize is the exact cardinality
 
   /*
    * scan all tuples in domain of tau
@@ -1491,10 +1497,9 @@ static uint32_t swap_default_for_map(value_table_t *table, type_t tau, uint32_t 
    */
   j = 0;
   for (i=0; i<dsize; i++) {
-    vtbl_gen_object_tuple(table, m, ft->domain, i, aux);
-    k = hset_find_map(table, hset, aux, m);
+    k = hset_find_map(table, hset, dom + i * m, m);
     if (k < 0) {
-      k = vtbl_mk_map(table, m, aux, old_def);
+      k = vtbl_mk_map(table, m, dom + i * m, old_def);
       a[j] = k;
       j ++;
     } else if (vtbl_map_result(table, k) != new_def) {
@@ -1503,9 +1508,7 @@ static uint32_t swap_default_for_map(value_table_t *table, type_t tau, uint32_t 
     }
   }
 
-  if (m > 10) {
-    safe_free(aux);
-  }
+  safe_free(dom);
 
   assert(j <= n);
   int_array_sort(a, j);
@@ -2460,6 +2463,9 @@ value_t vtbl_mk_map(value_table_t *table, uint32_t n, value_t *a, value_t v) {
 }
 
 
+static value_t vtbl_normal_key(value_table_t *table, value_t v, type_t tau);
+static value_t normal_map(value_table_t *table, value_t m, type_t tau);
+
 /*
  * Function defined by the array a[0...n-1] and default value def
  * - tau = its type
@@ -2473,8 +2479,14 @@ value_t vtbl_mk_map(value_table_t *table, uint32_t n, value_t *a, value_t v) {
  */
 value_t vtbl_mk_function(value_table_t *table, type_t tau, uint32_t n, value_t *a, value_t def) {
   fun_hobj_t fun_hobj;
+  uint32_t i;
 
   assert(good_object(table, def));
+
+  // the keys in normal form (before any use of hset2 below)
+  for (i=0; i<n; i++) {
+    a[i] = normal_map(table, a[i], tau);
+  }
 
   // normalize a
   n = normalize_map_array(n, a);
@@ -2504,18 +2516,90 @@ value_t vtbl_mk_function(value_table_t *table, type_t tau, uint32_t n, value_t *
 
 
 
+
+/*
+ * Check the mappings a[0 ... n-1] that a caller of the API gives, before
+ * vtbl_mk_function (which must not get conflicting mappings)
+ *
+ * If a call of yices_model_make_function or yices_model_set_function has
+ * two mappings with equal arguments and results that are not known to be
+ * equal, then that API function shall return -1 with the error code
+ * MDL_CONSTRUCTION_FAILED.
+ *
+ * When a call of yices_model_make_function has two mappings with equal
+ * arguments and equal results, yices_model_make_function shall set *fun to
+ * a function value that maps those arguments to that result.
+ *
+ * When a call of yices_model_set_function has two mappings with equal
+ * arguments and equal results, yices_model_set_function shall give var a
+ * function value that maps those arguments to that result.
+ */
+int32_t vtbl_check_function_maps(value_table_t *table, type_t tau, uint32_t n, value_t *a) {
+  map_hset_t hset;
+  value_map_t *m;
+  value_t k, eq;
+  uint32_t i, j;
+
+  init_map_hset(&hset);
+  j = 0;
+  for (i=0; i<n; i++) {
+    a[i] = normal_map(table, a[i], tau);
+    m = vtbl_map(table, a[i]);
+    k = hset_find_map(table, &hset, m->arg, m->arity);
+    if (k < 0) {
+      hset_add_map(table, &hset, a[i]);
+      a[j] = a[i];
+      j ++;
+    } else {
+      eq = vtbl_eval_eq(table, vtbl_map_result(table, k), m->val);
+      if (! is_true(table, eq)) {
+        delete_map_hset(&hset);
+        return -1;
+      }
+    }
+  }
+  delete_map_hset(&hset);
+
+  return j;
+}
+
+
+
+
 /*
  * Create (update f (a[0] ... a[n-1]) v)
  */
 value_t vtbl_mk_update(value_table_t *table, value_t f, uint32_t n, value_t *a, value_t v) {
   map_hset_t *hset;
+  value_t buffer[10];
+  value_t *b;
   value_t u;
   value_t def;
   type_t tau;
   update_hobj_t update_hobj;
+  function_type_t *ft;
+  uint32_t i;
 
-  // build the mapping [a[0] ... a[n-1] --> v]
-  u = vtbl_mk_map(table, n, a, v);
+  /*
+   * The keys in normal form, with the domain types of f. This step can
+   * use hset2 (through vtbl_mk_function), so it comes before the use of
+   * hset1 below.
+   */
+  ft = function_type_desc(table->type_table, vtbl_function_type(table, f));
+  assert(ft->ndom == n);
+  b = buffer;
+  if (n > 10) {
+    b = (value_t *) safe_malloc(n * sizeof(value_t));
+  }
+  for (i=0; i<n; i++) {
+    b[i] = vtbl_normal_key(table, a[i], ft->domain[i]);
+  }
+
+  // build the mapping [b[0] ... b[n-1] --> v]
+  u = vtbl_mk_map(table, n, b, v);
+  if (n > 10) {
+    safe_free(b);
+  }
 
   // normalize: add mapping u + normalization of f
   hset = get_hset1(table);
@@ -3818,113 +3902,455 @@ bool is_bvzero(value_table_t *table, value_t v) {
  ***************/
 
 /*
- * Check whether every element in the domain and range of f
- * is canonical.
- * - f must be a function
+ * Check whether tau is a function type with a strict subtype, or a tuple
+ * type that contains such a function type: (Array Bool Real) has the
+ * subtype (Array Bool Int)
  */
-static bool semi_canonical(value_table_t *table, value_t f) {
+static bool type_has_open_function(type_table_t *types, type_t tau) {
+  tuple_type_t *d;
+  uint32_t i;
+
+  if (is_function_type(types, tau)) {
+    return ! is_mintype(types, tau);
+  }
+  if (is_tuple_type(types, tau)) {
+    d = tuple_type_desc(types, tau);
+    for (i=0; i<d->nelem; i++) {
+      if (type_has_open_function(types, d->elem[i])) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+
+/*
+ * Check whether the range of the function type tau has a function type
+ * with a strict subtype (see type_has_open_function)
+ *
+ * The values of a function of type tau are not in normal form: a value
+ * can hold an object of the subtype. Thus two canonical functions of type
+ * tau that differ can be equal, and a canonical function of type tau is
+ * not always in normal form. Tuple objects and rational objects have no
+ * type, so the other ranges do not have this problem.
+ */
+static bool fun_range_has_subtype(type_table_t *types, type_t tau) {
+  return type_has_open_function(types, function_type_range(types, tau));
+}
+
+
+/*
+ * Return the mapping m with its arguments in normal form
+ * - tau = the type of the function that m belongs to: the normal form of
+ *   argument i has the domain type i of tau
+ */
+static value_t normal_map(value_table_t *table, value_t m, type_t tau) {
+  value_t buffer[10];
+  value_t *b;
+  value_map_t *d;
+  function_type_t *ft;
+  uint32_t i, n;
+  bool changed;
+
+  d = vtbl_map(table, m);
+  n = d->arity;
+  ft = function_type_desc(table->type_table, tau);
+  assert(ft->ndom == n);
+
+  b = buffer;
+  if (n > 10) {
+    b = (value_t *) safe_malloc(n * sizeof(value_t));
+  }
+  changed = false;
+  for (i=0; i<n; i++) {
+    b[i] = vtbl_normal_key(table, d->arg[i], ft->domain[i]);
+    changed |= (b[i] != d->arg[i]);
+  }
+  if (changed) {
+    m = vtbl_mk_map(table, n, b, d->val);
+  }
+  if (n > 10) {
+    safe_free(b);
+  }
+
+  return m;
+}
+
+
+/*
+ * Add the mappings of f to hset, with their arguments in normal form,
+ * and return the default value of f
+ * - f must be a function or update object
+ * - tau = the type for the normal form of the arguments (see normal_map)
+ * - the mapping of an outer update has precedence over the mappings
+ *   of the inner updates and of the function
+ *
+ * This walk is the walk of normalize_update, without hset_normalize:
+ * the caller searches hset after the walk, and hset_normalize removes
+ * the hash layout.
+ */
+static value_t collect_fun_points(value_table_t *table, value_t f, type_t tau, map_hset_t *hset) {
+  value_update_t *upd;
   value_fun_t *fun;
+  uint32_t i;
+
+  while (object_is_update(table, f)) {
+    upd = vtbl_update(table, f);
+    hset_add_map(table, hset, normal_map(table, upd->map, tau));
+    f = upd->fun;
+  }
 
   fun = vtbl_function(table, f);
-  return object_is_canonical(table, fun->def) && canonical_array(table, fun->map, fun->map_size);
+  for (i=0; i<fun->map_size; i++) {
+    hset_add_map(table, hset, normal_map(table, fun->map[i], tau));
+  }
+
+  return fun->def;
 }
 
 
 /*
- * Check whether the functions f1 and f2 are equal
- * - the maps and default values for both must be canonical
+ * Combine the result r with the result of (eq a b)
+ * - r must be true or unknown
+ * - return false if (eq a b) is false, unknown if (eq a b) is unknown,
+ *   r otherwise
  */
-static value_t vtbl_eval_eq_functions(value_table_t *table, value_t f1, value_t f2) {
-  value_fun_t *d1, *d2;
-  value_map_t *m;
+static value_t eval_eq_and(value_table_t *table, value_t r, value_t a, value_t b) {
   value_t v;
-  uint32_t arity, n, i, k;
 
-  assert(semi_canonical(table, f1) && semi_canonical(table, f2) && f1 != f2);
-
-  d1 = vtbl_function(table, f1);
-  d2 = vtbl_function(table, f2);
-  if (d1->def == d2->def) goto not_equal; // f1 and f2 have the same default but different maps
-
-  arity = d1->arity;
-  assert(d2->arity == arity);
-
-  n = d1->map_size;
-  for (i=0; i<n; i++) {
-    m = vtbl_map(table, d1->map[i]);
-    v = hash_eval_app(table, f2, arity, m->arg);
-    if (v == null_value) v = d2->def;
-    /*
-     * f1 maps m->arg[0 ... arity-1] to m->val
-     * f2 maps m->arg[0 ... arity-1] to v
-     * both m->value and v are canonical
-     */
-    assert(object_is_canonical(table, v) &&
-	   object_is_canonical(table, m->val));
-    if (v != m->val) goto not_equal;
+  v = vtbl_eval_eq(table, a, b);
+  if (is_true(table, v)) {
+    v = r;
   }
-
-  /*
-   * k = number of elements in the domain
-   * where f1 and f2 agree.
-   */
-  k = n;
-  n = d2->map_size;
-  for (i=0; i<n; i++) {
-    m = vtbl_map(table, d2->map[i]);
-    v = hash_eval_app(table, f1, arity, m->arg);
-    if (v == null_value) {
-      k ++; // element in f2's map that's not in f1's map
-      v = d1->def;
-    }
-    assert(object_is_canonical(table, v) &&
-	   object_is_canonical(table, m->val));
-    if (v != m->val) goto not_equal;
-  }
-
-  /*
-   * The maps of f1 and f2 are equal, the default values are
-   * distinct. If we can find a tuple in the domain of f1 and f2
-   * that's not in map of f1 nor in map of f2, then f1 and f2 are
-   * distinct.
-   */
-  if (type_has_finite_domain(table->type_table, d1->type) &&
-      k == card_of_domain_type(table->type_table, d1->type)) {
-    // f1 and f2 agree on all elements in their domain
-    return vtbl_mk_true(table);
-  }
-
- not_equal:
-  return vtbl_mk_false(table);
+  return v;
 }
 
 
 /*
- * Evaluate (eq a b)
+ * Check whether f1 and f2 are equal by a comparison at each point
+ * - f1 and f2 must be function or update objects
+ * - tau = the type of f1 (f2 can have a subtype or a supertype of tau)
  *
- * TODO: improve this. We could do much more when checking equality
- * between two functions.
+ * The arguments of the mappings are in normal form for tau, so two equal
+ * arguments are one object.
+ *
+ * When get-value evaluates an equality between two arrays that have equal
+ * elements at each index, the model evaluator shall print true.
+ *
+ * When get-value evaluates an equality between two arrays that have
+ * elements that are not equal at one index or more, the model evaluator
+ * shall print false.
+ *
+ * When get-value evaluates a distinct term on arrays, two of which have
+ * equal elements at each index, the model evaluator shall print false.
+ *
+ * When get-value evaluates a distinct term on arrays that have elements
+ * that are not equal at one index or more for each pair, the model
+ * evaluator shall print true.
+ *
+ * When get-value evaluates a term at a later time with no change of the
+ * context after the first call, the model evaluator shall print the output
+ * of the first call.
+ *
+ * Thus this function changes no canonical bit.
  */
-value_t vtbl_eval_eq(value_table_t *table, value_t a, value_t b) {
-  value_t v;
+static value_t vtbl_eval_eq_points(value_table_t *table, type_t tau, value_t f1, value_t f2) {
+  map_hset_t h1, h2;
+  value_map_t *m;
+  value_t def1, def2, k, v;
+  uint32_t i, n;
 
-  assert(good_object(table, a) && good_object(table, b));
+  init_map_hset(&h1);
+  init_map_hset(&h2);
+  def1 = collect_fun_points(table, f1, tau, &h1);
+  def2 = collect_fun_points(table, f2, tau, &h2);
+
+  v = vtbl_mk_true(table);
+
+  // n = number of distinct points in the mappings of f1 and f2
+  n = 0;
+  for (i=0; i<h1.size; i++) {
+    if (h1.data[i] >= 0) {
+      n ++;
+      m = vtbl_map(table, h1.data[i]);
+      k = hset_find_map(table, &h2, m->arg, m->arity);
+      v = eval_eq_and(table, v, m->val, (k >= 0) ? vtbl_map_result(table, k) : def2);
+      if (is_false(table, v)) goto done;
+    }
+  }
+
+  for (i=0; i<h2.size; i++) {
+    if (h2.data[i] >= 0) {
+      m = vtbl_map(table, h2.data[i]);
+      k = hset_find_map(table, &h1, m->arg, m->arity);
+      if (k < 0) {
+        n ++;
+        v = eval_eq_and(table, v, def1, m->val);
+        if (is_false(table, v)) goto done;
+      }
+    }
+  }
+
+  // the defaults matter if a point of the domain is in no mapping
+  if (! type_has_finite_domain(table->type_table, tau) ||
+      n < card_of_domain_type(table->type_table, tau)) {
+    v = eval_eq_and(table, v, def1, def2);
+  }
+
+ done:
+  delete_map_hset(&h1);
+  delete_map_hset(&h2);
+
+  return v;
+}
+
+
+/*
+ * Check whether the tuple objects t1 and t2 are equal: compare the
+ * elements at each position
+ *
+ * When get-value evaluates an equality between two tuples that have equal
+ * elements at each position, the model evaluator shall print true.
+ *
+ * When get-value evaluates an equality between two tuples that have
+ * elements that are not equal at one position or more, the model
+ * evaluator shall print false.
+ *
+ * When get-value evaluates a distinct term on tuples, two of which have
+ * equal elements at each position, the model evaluator shall print false.
+ *
+ * When get-value evaluates a distinct term on tuples that have elements
+ * that are not equal at one position or more for each pair, the model
+ * evaluator shall print true.
+ */
+static value_t vtbl_eval_eq_tuples(value_table_t *table, value_t t1, value_t t2) {
+  value_tuple_t *d1, *d2;
+  value_t v;
+  uint32_t i;
+
+  d1 = vtbl_tuple(table, t1);
+  d2 = vtbl_tuple(table, t2);
+  assert(d1->nelems == d2->nelems);
+
+  v = vtbl_mk_true(table);
+  for (i=0; i<d1->nelems && ! is_false(table, v); i++) {
+    v = eval_eq_and(table, v, d1->elem[i], d2->elem[i]);
+  }
+
+  return v;
+}
+
+
+/*
+ * Evaluate (eq a b) by object: false if a or b is canonical and a != b
+ *
+ * We use this rule for the objects that are not two functions and not two
+ * tuples, as on master. Such a canonical object is the only object of its
+ * value.
+ *
+ * While the printed model satisfies all assertions, when get-value
+ * evaluates a term for which yices2 master prints the value of that term
+ * in the printed model, the model evaluator shall print a value that is
+ * equal to that value.
+ *
+ * While the printed model satisfies all assertions, when get-value
+ * evaluates a term for which yices2 master prints unknown, the model
+ * evaluator shall print unknown or the value of that term in the printed
+ * model.
+ */
+static value_t vtbl_eval_eq_by_object(value_table_t *table, value_t a, value_t b) {
+  value_t v;
 
   if (a == b) {
     v = vtbl_mk_true(table);
   } else if (object_is_canonical(table, a) || object_is_canonical(table, b)) {
     v = vtbl_mk_false(table);
   } else {
-    /*
-     * a and b are non canonical
-     */
-    if (object_is_function(table, a) && object_is_function(table, b) &&
-        semi_canonical(table, a) && semi_canonical(table, b)) {
-      v = vtbl_eval_eq_functions(table, a, b);
-    } else {
-      v = vtbl_mk_unknown(table);
+    v = vtbl_mk_unknown(table);
+  }
+
+  return v;
+}
+
+
+/*
+ * Check whether v is a function or update object
+ */
+static inline bool object_is_fun_or_update(value_table_t *table, value_t v) {
+  return object_is_function(table, v) || object_is_update(table, v);
+}
+
+
+/*
+ * Evaluate (eq a b)
+ *
+ * Two canonical objects of one type that differ are different values,
+ * except for two functions whose range has a function type with a strict
+ * subtype (see fun_range_has_subtype). For two functions, we compare the
+ * values at each point. Two canonical functions of different types (Int
+ * and Real ranges) can be equal.
+ *
+ * Two tuples are equal if their elements are equal. The equality of an
+ * object must agree with the equality of its parts, at each depth: the
+ * smt2 frontend and the API evaluate the assertions in a default model
+ * before they check, and a wrong value can change the answer.
+ *
+ * When yices2 master returns a correct sat or unsat answer on a problem with
+ * a set of options, yices_smt2 shall return the same answer with the same
+ * options.
+ *
+ * When yices_check_formula, yices_check_formulas,
+ * yices_export_formula_to_dimacs or yices_export_formulas_to_dimacs of yices2
+ * master returns a correct sat or unsat status on a list of formulas, the
+ * same API function shall return the same status.
+ */
+value_t vtbl_eval_eq(value_table_t *table, value_t a, value_t b) {
+  type_t tau;
+
+  assert(good_object(table, a) && good_object(table, b));
+
+  if (a == b) {
+    return vtbl_mk_true(table);
+  }
+
+  if (object_is_tuple(table, a) && object_is_tuple(table, b)) {
+    return vtbl_eval_eq_tuples(table, a, b);
+  }
+
+  if (object_is_fun_or_update(table, a) && object_is_fun_or_update(table, b)) {
+    tau = vtbl_function_type(table, a);
+    if (object_is_canonical(table, a) && object_is_canonical(table, b) &&
+        tau == vtbl_function_type(table, b) &&
+        ! fun_range_has_subtype(table->type_table, tau)) {
+      return vtbl_mk_false(table);
+    }
+    return vtbl_eval_eq_points(table, tau, a, b);
+  }
+
+  return vtbl_eval_eq_by_object(table, a, b);
+}
+
+
+/*
+ * Normal form of the tuple v for the tuple type tau: the tuple of the
+ * normal forms of its elements, for the element types of tau
+ */
+static value_t normal_tuple(value_table_t *table, value_t v, type_t tau) {
+  value_t buffer[10];
+  value_t *b;
+  value_tuple_t *d;
+  tuple_type_t *td;
+  uint32_t i, n;
+  bool changed;
+
+  d = vtbl_tuple(table, v);
+  td = tuple_type_desc(table->type_table, tau);
+  n = d->nelems;
+  assert(td->nelem == n);
+
+  b = buffer;
+  if (n > 10) {
+    b = (value_t *) safe_malloc(n * sizeof(value_t));
+  }
+  changed = false;
+  for (i=0; i<n; i++) {
+    b[i] = vtbl_normal_key(table, d->elem[i], td->elem[i]);
+    changed |= (b[i] != d->elem[i]);
+  }
+  if (changed) {
+    v = vtbl_mk_tuple(table, n, b);
+  }
+  if (n > 10) {
+    safe_free(b);
+  }
+
+  return v;
+}
+
+
+/*
+ * Normal form of a key v for the type tau
+ * - tau = the type of the key position: v has type tau or a subtype of tau
+ * - if v is a function or update object, return the object of its normal
+ *   form for tau: the function of type tau of its points, with each
+ *   argument, each value and the default in normal form
+ * - if v is a tuple, return the tuple of the normal forms of its elements
+ * - return v otherwise
+ *
+ * On a finite domain, a function can have more than one object, and the
+ * mappings match keys by object. Thus the keys of a mapping and the
+ * arguments of an application must be in normal form. The normal form
+ * uses tau, not the type of v: two equal keys of an Int and a Real
+ * subtype must be one object.
+ *
+ * When get-value evaluates a select on an array whose index sort contains
+ * an array sort, the model evaluator shall print the value of that select
+ * in the printed model.
+ *
+ * When get-value evaluates a store on an array whose index sort contains
+ * an array sort, the model evaluator shall print a value that is equal to
+ * the value of that store in the printed model.
+ *
+ * When get-model, show-model or get-value prints the value of an array whose
+ * index sort contains an array sort, the model printer shall print each key
+ * value at most one time.
+ *
+ * When the model evaluator evaluates an application of a function to an
+ * argument that is equal to a key of a mapping of that function in the
+ * model, the model evaluator shall return the value of that mapping.
+ *
+ * The normal form of a function is the object of vtbl_mk_function. That
+ * object can be an update object, which is not canonical. A canonical
+ * function of type tau is its own normal form if the range of tau has no
+ * function type with a strict subtype (see fun_range_has_subtype):
+ * vtbl_mk_function made it, its keys are canonical and in normal form, and
+ * each value is the only object of its value. Otherwise a value can hold
+ * an object of the subtype, so we make the normal form. (Limit: vtbl_mk_function does not change the default
+ * of a function whose default is unknown.) This function changes no
+ * canonical bit.
+ */
+static value_t vtbl_normal_key(value_table_t *table, value_t v, type_t tau) {
+  map_hset_t hset;
+  value_map_t *m;
+  value_t *maps;
+  value_t def, w;
+  type_t sigma;
+  uint32_t i, n;
+
+  if (object_is_tuple(table, v)) {
+    return normal_tuple(table, v, tau);
+  }
+
+  if (! object_is_fun_or_update(table, v)) {
+    return v;
+  }
+
+  if (object_is_canonical(table, v) && vtbl_function_type(table, v) == tau &&
+      ! fun_range_has_subtype(table->type_table, tau)) {
+    return v;
+  }
+
+  sigma = function_type_range(table->type_table, tau);
+
+  init_map_hset(&hset);
+  def = collect_fun_points(table, v, tau, &hset);
+  def = vtbl_normal_key(table, def, sigma);
+
+  maps = (value_t *) safe_malloc((hset.nelems + 1) * sizeof(value_t));
+  n = 0;
+  for (i=0; i<hset.size; i++) {
+    if (hset.data[i] >= 0) {
+      m = vtbl_map(table, hset.data[i]);
+      w = vtbl_normal_key(table, m->val, sigma);
+      maps[n] = (w == m->val) ? hset.data[i] : vtbl_mk_map(table, m->arity, m->arg, w);
+      n ++;
     }
   }
+  delete_map_hset(&hset);
+
+  v = vtbl_mk_function(table, tau, n, maps, def);
+  safe_free(maps);
 
   return v;
 }
@@ -3933,6 +4359,12 @@ value_t vtbl_eval_eq(value_table_t *table, value_t a, value_t b) {
 /*
  * Check whether arrays a[0 ... n-1] and b[0 ... n-1] are equal
  * - return unknown if we can't tell
+ *
+ * The model evaluator uses this function to compare the arguments of a
+ * function application with the arguments of an update. This comparison
+ * must agree with the key match of vtbl_eval_application: both compare the
+ * arguments as values (vtbl_eval_application through the normal form of
+ * each argument).
  */
 value_t vtbl_eval_array_eq(value_table_t *table, value_t *a, value_t *b, uint32_t n) {
   uint32_t i;
@@ -3956,6 +4388,31 @@ value_t vtbl_eval_array_eq(value_table_t *table, value_t *a, value_t *b, uint32_
 
 
 /*
+ * Check whether the normal form v of a key is the only object of its
+ * value: v is canonical, or a function or update object (the object of
+ * vtbl_mk_function), or a tuple of such objects
+ */
+static bool normal_is_unique(value_table_t *table, value_t v) {
+  value_tuple_t *d;
+  uint32_t i;
+
+  if (object_is_canonical(table, v) || object_is_fun_or_update(table, v)) {
+    return true;
+  }
+  if (object_is_tuple(table, v)) {
+    d = vtbl_tuple(table, v);
+    for (i=0; i<d->nelems; i++) {
+      if (! normal_is_unique(table, d->elem[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+
+/*
  * Evaluate (f a[0] ... a[n-1])
  * - f must be a function or update object of arity n
  * - a[0] ... a[n-1] must be non-null values
@@ -3965,31 +4422,63 @@ value_t vtbl_eval_array_eq(value_table_t *table, value_t *a, value_t *b, uint32_
  */
 value_t vtbl_eval_application(value_table_t *table, value_t f, uint32_t n, value_t *a) {
   value_update_t *u;
+  function_type_t *ft;
+  value_t buffer[10];
+  value_t *b;
   value_t j;
+  uint32_t i;
+  bool normal;
+
+  /*
+   * The arguments in normal form for the domain types of f, as the keys
+   * of the mappings. A missed lookup gives the default only when the
+   * normal form of each argument is the only object of its value.
+   *
+   * When the model evaluator evaluates an application of a function to an
+   * argument that is equal to a key of a mapping of that function in the
+   * model, the model evaluator shall return the value of that mapping.
+   */
+  ft = function_type_desc(table->type_table, vtbl_function_type(table, f));
+  assert(ft->ndom == n);
+  b = buffer;
+  if (n > 10) {
+    b = (value_t *) safe_malloc(n * sizeof(value_t));
+  }
+  normal = true;
+  for (i=0; i<n; i++) {
+    b[i] = vtbl_normal_key(table, a[i], ft->domain[i]);
+    normal &= normal_is_unique(table, b[i]);
+  }
 
   // unroll all updates
   while (object_is_update(table, f)) {
     u = table->desc[f].ptr;
     assert(u->arity == n);
     j = u->map;
-    if (mapping_matches_array(table, j, n, a)) {
-      return vtbl_map_result(table, j);
+    if (mapping_matches_array(table, j, n, b)) {
+      j = vtbl_map_result(table, j);
+      goto done;
     }
     f = u->fun;
   }
 
   assert(object_is_function(table, f) && vtbl_function(table, f)->arity == n);
 
-  // search for (f a[0] ... a[n-1]) in the mtbl
-  j = hash_eval_app(table, f, n, a);
+  // search for (f b[0] ... b[n-1]) in the mtbl
+  j = hash_eval_app(table, f, n, b);
   if (j == null_value) {
-    if (canonical_array(table, a, n)) {
+    if (normal) {
       // use the default value for f
       j = vtbl_function(table, f)->def;
     } else {
       // can't tell for sure so we return unknown
       j = vtbl_mk_unknown(table);
     }
+  }
+
+ done:
+  if (n > 10) {
+    safe_free(b);
   }
 
   return j;

@@ -555,7 +555,7 @@ int32_t print_error(FILE *f) {
     code = fprintf(f, "function-types are not supported\n");
     break;
 
-  case MDL_CONSTRUCTION_FAILED: // not used
+  case MDL_CONSTRUCTION_FAILED: // conflicting mappings of a function value
     code = fprintf(f, "model-construction failed\n");
     break;
 
@@ -1096,7 +1096,7 @@ char *error_string(void) {
     nchar = snprintf(buffer, BUFFER_SIZE, "function-types are not supported");
     break;
 
-  case MDL_CONSTRUCTION_FAILED: // not used
+  case MDL_CONSTRUCTION_FAILED: // conflicting mappings of a function value
     nchar = snprintf(buffer, BUFFER_SIZE, "model-construction failed");
     break;
 
