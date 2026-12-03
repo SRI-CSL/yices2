@@ -1,0 +1,4 @@
+sat
+(((= (store m #b1 (store r #b0 false)) n) true))
+(((= (store m #b1 (store r #b0 false)) (store n #b0 r)) false))
+(((= (store m #b0 (store r #b1 true)) (store n #b1 (store r #b0 false))) true))

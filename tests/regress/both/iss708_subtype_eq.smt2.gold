@@ -1,0 +1,4 @@
+sat
+(((= gi gr) true))
+(((= (store C 0 gi) (store C 0 gr)) true))
+(((distinct (store C 0 gi) (store C 0 gr)) false))

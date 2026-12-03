@@ -1,0 +1,4 @@
+sat
+(((= (store (store g0 (select (store h0 true a1) false) false) (store a1 #b0 false) true)
+   (store (store (store g0 (store a0 #b1 false) true) (store (select h1 false) #b0 true) true) (store (select h1 true) #b1 false) false))
+  false))
