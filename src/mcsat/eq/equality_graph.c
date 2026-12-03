@@ -694,9 +694,15 @@ eq_node_id_t eq_graph_add_fun_term(eq_graph_t* eq, term_t t, term_t f_term, term
   // also the node of the term x_n-1(x_n) when x_n-1 is a function, and a
   // merge of that term merges the arguments of f(x_1, ..., x_n) too.
   //
-  // If two applications have heads in different classes or arguments in
-  // different classes at one position, then the MCSAT equality graph shall
-  // not merge the two applications by congruence.
+  // An argument pair merges only with other argument pairs. Terms, values
+  // and equalities never join its class. Thus two applications with
+  // different numbers of arguments do not merge by congruence: where the
+  // shorter chain has its last argument (a term), the longer chain has an
+  // argument pair.
+  //
+  // While two applications have heads in different classes or arguments in
+  // different classes at one position, the MCSAT equality graph shall not
+  // merge the two applications by congruence.
   //
   // When the MCSAT equality graph explains an equality between two terms
   // that it merged, the equality graph shall return a chain of edges from
@@ -742,7 +748,7 @@ eq_node_id_t eq_graph_add_fun_term(eq_graph_t* eq, term_t t, term_t f_term, term
   eq_node_id_t p2 = c_nodes[i];
   for (-- i; i > 0; -- i) {
     eq_node_id_t p1 = c_nodes[i];
-    // Add the graph node (p1, p2) with children if root
+    // Add the argument pair (p1, p2)
     p2 = eq_graph_add_pair(eq, EQ_NODE_ARG_PAIR, p1, p2, 0, 0);
     // Store in the hash table
     eq_graph_update_pair_hash(eq, p2);
@@ -1959,6 +1965,11 @@ path_terms_t eq_graph_explain_edge(const eq_graph_t* eq, const eq_edge_t* e, ive
       }
       assert (*v_c == eq_node_null);
     } else {
+      // Two argument pairs. No explanation comes here at the moment. An
+      // argument pair merges only with other argument pairs, so the search
+      // in eq_graph_explain does not reach one from a term or a value. The
+      // code above explains the congruence of two roots through their
+      // children lists.
       assert(u->type == EQ_NODE_ARG_PAIR);
       assert(v->type == EQ_NODE_ARG_PAIR);
 
