@@ -31,6 +31,7 @@
 #include "utils/index_vectors.h"
 #include "utils/int_array_sort2.h"
 #include "utils/int_hash_classes.h"
+#include "utils/int_hash_sets.h"
 #include "utils/memalloc.h"
 #include "utils/pointer_vectors.h"
 #include "utils/ptr_array_sort2.h"
@@ -3534,6 +3535,97 @@ static void fun_solver_build_maps(fun_solver_t *solver, ivector_t *v, fun_tree_t
 
 
 /*
+ * Make the labeled particles of all egraph classes of the finite type sigma
+ */
+static void fun_solver_make_label_particles(fun_solver_t *solver, type_t sigma, pstore_t *store) {
+  elabel_t *a;
+  uint32_t i, k, n;
+
+  // for Bool, the labels are true and false: the egraph has at least one class
+  n = egraph_num_classes(solver->egraph) + 1;
+  if (n > type_card(solver->types, sigma)) {
+    n = type_card(solver->types, sigma);
+  }
+  a = (elabel_t *) safe_malloc(n * sizeof(elabel_t));
+  k = egraph_get_labels_for_type(solver->egraph, sigma, a, n);
+  for (i=0; i<k; i++) {
+    (void) pstore_labeled_particle(store, a[i], sigma);
+  }
+  safe_free(a);
+}
+
+
+/*
+ * Make the particles that the maps of the root variables v[0 ... n-1] can
+ * use before the maps are built.
+ *
+ * When the function solver builds the maps of a model, the function solver
+ * shall keep the number of particles of each finite type at or below the
+ * number of values of that type.
+ *
+ * The store makes a fresh particle of a finite type only while the type has
+ * fewer particles than values, but it counts only the particles that exist.
+ * Thus all the particles that are made without that check come first: the
+ * labeled particles of the finite domain and range types, then the fresh
+ * base values of finite ranges.
+ *
+ * For a function type with range sigma, fun_solver_assign_base_values uses
+ * p <= card(sigma) base values: the first labels of sigma, then the fresh
+ * codes -1 ... -(p - number of labels). Function types with the same range
+ * share the fresh particle of a code. Thus the labeled particles and the
+ * fresh base values of type sigma are at most card(sigma) particles.
+ */
+static void fun_solver_make_first_particles(fun_solver_t *solver, uint32_t n, thvar_t *v, pstore_t *store) {
+  int_hset_t done;
+  function_type_t *f;
+  uint32_t i, j;
+  type_t sigma;
+  int32_t b;
+
+  init_int_hset(&done, 0);
+  for (i=0; i<n; i++) {
+    f = function_type_desc(solver->types, solver->vtbl.type[v[i]]);
+    for (j=0; j<=f->ndom; j++) {
+      sigma = (j < f->ndom) ? f->domain[j] : f->range;
+      if (is_finite_type(solver->types, sigma) && int_hset_add(&done, sigma)) {
+        fun_solver_make_label_particles(solver, sigma, store);
+      }
+    }
+  }
+  delete_int_hset(&done);
+
+  for (i=0; i<n; i++) {
+    b = solver->vtbl.base[v[i]];
+    sigma = function_type_range(solver->types, solver->vtbl.type[v[i]]);
+    if (solver->base_value[b] < 0 && is_finite_type(solver->types, sigma)) {
+      (void) fun_solver_fresh_particle(solver, solver->base_value[b], sigma, store);
+    }
+  }
+}
+
+
+#ifndef NDEBUG
+/*
+ * Check that no particle set of a finite type has more particles
+ * than the type has values.
+ */
+static bool pstore_sets_within_card(pstore_t *store) {
+  particle_set_t *set;
+  uint32_t i;
+
+  for (i=0; i<store->psets.nsets; i++) {
+    set = store->psets.set[i];
+    if (set->arity == 1 && is_finite_type(store->types, set->type[0]) &&
+        set->nelems > type_card(store->types, set->type[0])) {
+      return false;
+    }
+  }
+  return true;
+}
+#endif
+
+
+/*
  * Assign a map to all root variables
  * - each map is of type map_t *
  * - it's built as a map from abstract values to abstract values (particles)
@@ -3582,7 +3674,9 @@ void fun_solver_build_model(fun_solver_t *solver, pstore_t *store) {
     init_fun_tree(&fun_tree, store); // to ensure base maps are distinct
 
     fun_solver_collect_roots(solver, &root_vector);
+    fun_solver_make_first_particles(solver, root_vector.size, root_vector.data, store);
     fun_solver_build_maps(solver, &root_vector, &fun_tree, store);
+    assert(pstore_sets_within_card(store));
 
 #if TRACE
     printf("\n--- Build model ---\n");
