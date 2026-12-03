@@ -36,6 +36,7 @@ typedef enum {
   EQ_NODE_VALUE,    // Nodes for representing a value
   EQ_NODE_PAIR,     // Nodes for representing a pair of other nodes
   EQ_NODE_EQ_PAIR, // Nodes for representing an equality
+  EQ_NODE_ARG_PAIR, // Nodes for representing the arguments of a function term
 } eq_node_type_t;
 
 typedef uint32_t eq_uselist_id_t;

@@ -170,7 +170,7 @@ bool eq_graph_is_value(const eq_graph_t* eq, eq_node_id_t n_id) {
 static inline
 bool eq_graph_is_pair(const eq_graph_t* eq, eq_node_id_t n_id) {
   const eq_node_t* n = eq_graph_get_node_const(eq, n_id);
-  return n->type == EQ_NODE_PAIR || n->type == EQ_NODE_EQ_PAIR;
+  return n->type == EQ_NODE_PAIR || n->type == EQ_NODE_EQ_PAIR || n->type == EQ_NODE_ARG_PAIR;
 }
 
 #endif
@@ -213,6 +213,7 @@ void eq_graph_construct(eq_graph_t* eq, plugin_context_t* ctx, const char* name)
   init_value_hmap(&eq->value_to_id, 0);
   init_pmap2(&eq->pair_to_id);
   init_pmap2(&eq->eq_pair_to_id);
+  init_pmap2(&eq->arg_pair_to_id);
 
   init_ivector(&eq->kind_list, 0);
   init_ivector(&eq->terms_list, 0);
@@ -228,6 +229,7 @@ void eq_graph_construct(eq_graph_t* eq, plugin_context_t* ctx, const char* name)
 
   init_pmap2(&eq->pair_to_rep);
   init_pmap2(&eq->eq_pair_to_rep);
+  init_pmap2(&eq->arg_pair_to_rep);
 
   init_merge_queue(&eq->merge_queue, 0);
   init_ivector(&eq->merges, 0);
@@ -270,6 +272,7 @@ void eq_graph_destruct(eq_graph_t* eq) {
   delete_value_hmap(&eq->value_to_id);
   delete_pmap2(&eq->pair_to_id);
   delete_pmap2(&eq->eq_pair_to_id);
+  delete_pmap2(&eq->arg_pair_to_id);
 
   delete_ivector(&eq->kind_list);
   delete_ivector(&eq->terms_list);
@@ -285,6 +288,7 @@ void eq_graph_destruct(eq_graph_t* eq) {
 
   delete_pmap2(&eq->pair_to_rep);
   delete_pmap2(&eq->eq_pair_to_rep);
+  delete_pmap2(&eq->arg_pair_to_rep);
 
   delete_merge_queue(&eq->merge_queue);
   delete_ivector(&eq->merges);
@@ -533,6 +537,35 @@ void eq_graph_add_to_uselist(eq_graph_t* eq, eq_node_id_t n_id, eq_node_id_t par
 }
 
 /**
+ * The cache of the pairs of the given type. Each type has its own cache, so
+ * that a pair of arguments is never the node of a function term.
+ */
+static inline
+pmap2_t* eq_graph_pair_cache(eq_graph_t* eq, eq_node_type_t type) {
+  switch (type) {
+  case EQ_NODE_PAIR: return &eq->pair_to_id;
+  case EQ_NODE_EQ_PAIR: return &eq->eq_pair_to_id;
+  case EQ_NODE_ARG_PAIR: return &eq->arg_pair_to_id;
+  default:
+    assert(false);
+    return NULL;
+  }
+}
+
+/** The cache of the representatives of the pairs of the given type. */
+static inline
+pmap2_t* eq_graph_pair_rep_cache(eq_graph_t* eq, eq_node_type_t type) {
+  switch (type) {
+  case EQ_NODE_PAIR: return &eq->pair_to_rep;
+  case EQ_NODE_EQ_PAIR: return &eq->eq_pair_to_rep;
+  case EQ_NODE_ARG_PAIR: return &eq->arg_pair_to_rep;
+  default:
+    assert(false);
+    return NULL;
+  }
+}
+
+/**
  * Adds a pair. If n_children > 0 it will associate the children with the pair
  * in fun_children_array. If the pair is already there it will pop the children
  * of the eq->children array
@@ -543,22 +576,15 @@ eq_node_id_t eq_graph_add_pair(eq_graph_t* eq, eq_node_type_t type, eq_node_id_t
     ctx_trace_printf(eq->ctx, "eq_graph_add_pair[%s]()\n", eq->name);
   }
 
-  assert(type == EQ_NODE_PAIR || type == EQ_NODE_EQ_PAIR);
-  assert(type != EQ_NODE_EQ_PAIR || children_size > 0);
+  assert(type == EQ_NODE_PAIR || type == EQ_NODE_EQ_PAIR || type == EQ_NODE_ARG_PAIR);
+  assert(type == EQ_NODE_ARG_PAIR || children_size > 0);
+  assert(type != EQ_NODE_ARG_PAIR || children_size == 0);
 
   // Check if already there
-  pmap2_t* cache = type == EQ_NODE_PAIR ? &eq->pair_to_id : &eq->eq_pair_to_id;
+  pmap2_t* cache = eq_graph_pair_cache(eq, type);
   pmap2_rec_t* find = pmap2_get(cache, p1, p2);
   if (find->val >= 0) {
     eq_node_id_t id = find->val;
-
-    // A cached pair may be created first as an intermediate node (without
-    // children metadata). If it later appears as a root pair, attach the
-    // missing children metadata to this existing node.
-    if (children_size > 0 && int_hmap_find(&eq->node_to_children, id) == NULL) {
-      int_hmap_add(&eq->node_to_children, id, children_start);
-      return id;
-    }
 
     if (ctx_trace_enabled(eq->ctx, "mcsat::eq")) {
       ctx_trace_printf(eq->ctx, "already there: %"PRIi32"\n", find->val);
@@ -604,7 +630,7 @@ void eq_graph_update_pair_hash(eq_graph_t* eq, eq_node_id_t pair_id) {
   // n = (n1, n2)
   const eq_node_t* n = eq_graph_get_node_const(eq, pair_id);
 
-  assert(n->type == EQ_NODE_PAIR || n->type == EQ_NODE_EQ_PAIR);
+  assert(n->type == EQ_NODE_PAIR || n->type == EQ_NODE_EQ_PAIR || n->type == EQ_NODE_ARG_PAIR);
   // n1
   eq_node_id_t p1 = eq->pair_list.data[n->index];
   const eq_node_t* n1 = eq_graph_get_node_const(eq, p1);
@@ -613,7 +639,7 @@ void eq_graph_update_pair_hash(eq_graph_t* eq, eq_node_id_t pair_id) {
   const eq_node_t* n2 = eq_graph_get_node_const(eq, p2);
 
   // The cache we're using
-  pmap2_t* rep_cache = n->type == EQ_NODE_PAIR ? &eq->pair_to_rep : &eq->eq_pair_to_rep;
+  pmap2_t* rep_cache = eq_graph_pair_rep_cache(eq, n->type);
 
   // Store normalized pair or merge if someone is already there
   pmap2_rec_t* find = pmap2_get(rep_cache, n1->find, n2->find);
@@ -663,7 +689,24 @@ eq_node_id_t eq_graph_add_fun_term(eq_graph_t* eq, term_t t, term_t f_term, term
   //      ...
   //   n_n = (f, n_n-1)
   //
-  // These nodes we do congruence over.
+  // These nodes we do congruence over. The nodes n_1 ... n_n-1 are argument
+  // pairs: they have their own caches. Otherwise the node (x_n-1, x_n) is
+  // also the node of the term x_n-1(x_n) when x_n-1 is a function, and a
+  // merge of that term merges the arguments of f(x_1, ..., x_n) too.
+  //
+  // An argument pair merges only with other argument pairs. Terms, values
+  // and equalities never join its class. Thus two applications with
+  // different numbers of arguments do not merge by congruence: where the
+  // shorter chain has its last argument (a term), the longer chain has an
+  // argument pair.
+  //
+  // While two applications have heads in different classes or arguments in
+  // different classes at one position, the MCSAT equality graph shall not
+  // merge the two applications by congruence.
+  //
+  // When the MCSAT equality graph explains an equality between two terms
+  // that it merged, the equality graph shall return a chain of edges from
+  // the first term to the second term.
 
   // Where we put the children
   uint32_t children_start = eq->children_list.size;
@@ -705,8 +748,8 @@ eq_node_id_t eq_graph_add_fun_term(eq_graph_t* eq, term_t t, term_t f_term, term
   eq_node_id_t p2 = c_nodes[i];
   for (-- i; i > 0; -- i) {
     eq_node_id_t p1 = c_nodes[i];
-    // Add the graph node (p1, p2) with children if root
-    p2 = eq_graph_add_pair(eq, EQ_NODE_PAIR, p1, p2, 0, 0);
+    // Add the argument pair (p1, p2)
+    p2 = eq_graph_add_pair(eq, EQ_NODE_ARG_PAIR, p1, p2, 0, 0);
     // Store in the hash table
     eq_graph_update_pair_hash(eq, p2);
   }
@@ -837,7 +880,8 @@ void eq_graph_print_node(const eq_graph_t* eq, const eq_node_t* n, FILE* out, bo
       fprintf(out, " (id=%"PRIu32", idx=%"PRIu32")", n_id, n->index);
     }
     break;
-  case EQ_NODE_PAIR: {
+  case EQ_NODE_PAIR:
+  case EQ_NODE_ARG_PAIR: {
     fprintf(out, "[");
     eq_node_id_t p1 = eq->pair_list.data[n->index];
     eq_graph_print_node(eq, eq_graph_get_node_const(eq, p1), out, false);
@@ -1585,8 +1629,10 @@ void eq_graph_push(eq_graph_t* eq) {
   // Push the pair maps
   pmap2_push(&eq->pair_to_id);
   pmap2_push(&eq->eq_pair_to_id);
+  pmap2_push(&eq->arg_pair_to_id);
   pmap2_push(&eq->pair_to_rep);
   pmap2_push(&eq->eq_pair_to_rep);
+  pmap2_push(&eq->arg_pair_to_rep);
 
   if (ctx_trace_enabled(eq->ctx, "mcsat::eq")) {
     ctx_trace_printf(eq->ctx, "eq_graph_propagate_trail[%s]()\n", eq->name);
@@ -1726,8 +1772,10 @@ void eq_graph_pop(eq_graph_t* eq) {
   // Pop the pair maps
   pmap2_pop(&eq->pair_to_id);
   pmap2_pop(&eq->eq_pair_to_id);
+  pmap2_pop(&eq->arg_pair_to_id);
   pmap2_pop(&eq->pair_to_rep);
   pmap2_pop(&eq->eq_pair_to_rep);
+  pmap2_pop(&eq->arg_pair_to_rep);
 
   // Pop the children
   ivector_shrink(&eq->children_list, children_list_size);
@@ -1917,8 +1965,13 @@ path_terms_t eq_graph_explain_edge(const eq_graph_t* eq, const eq_edge_t* e, ive
       }
       assert (*v_c == eq_node_null);
     } else {
-      assert(u->type == EQ_NODE_PAIR || u->type == EQ_NODE_EQ_PAIR);
-      assert(v->type == EQ_NODE_PAIR || v->type == EQ_NODE_EQ_PAIR);
+      // Two argument pairs. No explanation comes here at the moment. An
+      // argument pair merges only with other argument pairs, so the search
+      // in eq_graph_explain does not reach one from a term or a value. The
+      // code above explains the congruence of two roots through their
+      // children lists.
+      assert(u->type == EQ_NODE_ARG_PAIR);
+      assert(v->type == EQ_NODE_ARG_PAIR);
 
       eq_node_id_t u1 = eq->pair_list.data[u->index];
       eq_node_id_t u2 = eq->pair_list.data[u->index + 1];
