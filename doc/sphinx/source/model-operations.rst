@@ -1056,7 +1056,7 @@ Unless stated otherwise, error reports for these term-binding setters include:
    - each mapping must have the same arity as *fun_type*'s domain
    - each mapping argument/result must be type-compatible with *fun_type*
    - *def* must refer to a value in *model* and be type-compatible with *fun_type*'s range
-   - two mappings with equal arguments must have equal results
+   - two mappings with equal arguments must have results that are known to be equal
 
    **Returns**
 
@@ -1071,7 +1071,7 @@ Unless stated otherwise, error reports for these term-binding setters include:
    - If one mapping/default descriptor is invalid for *model* or not type-compatible:
 
      -- error code: :c:enum:`TYPE_MISMATCH`
-   - If two mappings have equal arguments and results that are not equal:
+   - If two mappings have equal arguments and results that are not known to be equal:
 
      -- error code: :c:enum:`MDL_CONSTRUCTION_FAILED`
 
@@ -1109,7 +1109,7 @@ Unless stated otherwise, error reports for these term-binding setters include:
    - If *var* does not have function type or *mappings*/*def* are invalid:
 
      -- error code: :c:enum:`TYPE_MISMATCH`
-   - If two mappings have equal arguments and results that are not equal:
+   - If two mappings have equal arguments and results that are not known to be equal:
 
      -- error code: :c:enum:`MDL_CONSTRUCTION_FAILED`
 
