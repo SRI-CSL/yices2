@@ -4304,9 +4304,10 @@ static value_t normal_tuple(value_table_t *table, value_t v, type_t tau) {
  * an array sort, the model evaluator shall print a value that is equal to
  * the value of that store in the printed model.
  *
- * When get-model, show-model or get-value prints the value of an array whose
- * index sort contains an array sort, the model printer shall print each key
- * value at most one time.
+ * While the model gives one result to each key value of an array whose index
+ * sort contains an array sort, when get-model, show-model or get-value prints
+ * the value of that array, the model printer shall print each key value at
+ * most one time.
  *
  * When the model evaluator evaluates an application of a function to an
  * argument that is equal to a key of a mapping of that function in the
