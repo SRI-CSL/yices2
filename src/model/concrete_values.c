@@ -2465,6 +2465,7 @@ value_t vtbl_mk_map(value_table_t *table, uint32_t n, value_t *a, value_t v) {
 
 static value_t vtbl_normal_key(value_table_t *table, value_t v, type_t tau);
 static value_t normal_map(value_table_t *table, value_t m, type_t tau);
+static value_t mk_function_normal_keys(value_table_t *table, type_t tau, uint32_t n, value_t *a, value_t def);
 
 /*
  * Function defined by the array a[0...n-1] and default value def
@@ -2478,7 +2479,6 @@ static value_t normal_map(value_table_t *table, value_t m, type_t tau);
  * NOTE: a is modified by the function.
  */
 value_t vtbl_mk_function(value_table_t *table, type_t tau, uint32_t n, value_t *a, value_t def) {
-  fun_hobj_t fun_hobj;
   uint32_t i;
 
   assert(good_object(table, def));
@@ -2487,6 +2487,18 @@ value_t vtbl_mk_function(value_table_t *table, type_t tau, uint32_t n, value_t *
   for (i=0; i<n; i++) {
     a[i] = normal_map(table, a[i], tau);
   }
+
+  return mk_function_normal_keys(table, tau, n, a, def);
+}
+
+/*
+ * Same as vtbl_mk_function, but the arguments of each mapping in a must be
+ * in normal form for tau already (see normal_map)
+ */
+static value_t mk_function_normal_keys(value_table_t *table, type_t tau, uint32_t n, value_t *a, value_t def) {
+  fun_hobj_t fun_hobj;
+
+  assert(good_object(table, def));
 
   // normalize a
   n = normalize_map_array(n, a);
@@ -4349,7 +4361,17 @@ static value_t vtbl_normal_key(value_table_t *table, value_t v, type_t tau) {
   }
   delete_map_hset(&hset);
 
-  v = vtbl_mk_function(table, tau, n, maps, def);
+  /*
+   * collect_fun_points put the arguments of the mappings in normal form. A
+   * second normalization in vtbl_mk_function doubled the time for each array
+   * sort in the chain of index sorts of v.
+   *
+   * While the chain of index sorts of an array holds 33 array sorts or fewer,
+   * when get-value evaluates a select on that array, the model evaluator
+   * shall print the value of that select in the printed model within 60 s of
+   * CPU time.
+   */
+  v = mk_function_normal_keys(table, tau, n, maps, def);
   safe_free(maps);
 
   return v;
