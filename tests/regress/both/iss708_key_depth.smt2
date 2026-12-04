@@ -3,9 +3,10 @@
 ; yices2 master, which is right. The test runs on DPLL(T) only: the MCSAT
 ; output of this sort changes with #706.
 ;
-; When get-model, show-model or get-value prints the value of an array whose
-; index sort contains an array sort, the model printer shall print each key
-; value at most one time.
+; While the model gives one result to each key value of an array whose index
+; sort contains an array sort, when get-model, show-model or get-value prints
+; the value of that array, the model printer shall print each key value at
+; most one time.
 ;
 ; While the printed model satisfies all assertions, when get-value evaluates a
 ; term for which yices2 master prints the value of that term in the printed

@@ -12,9 +12,10 @@
 ; array sort, the model evaluator shall print a value that is equal to the
 ; value of that store in the printed model.
 ;
-; When get-model, show-model or get-value prints the value of an array whose
-; index sort contains an array sort, the model printer shall print each key
-; value at most one time.
+; While the model gives one result to each key value of an array whose index
+; sort contains an array sort, when get-model, show-model or get-value prints
+; the value of that array, the model printer shall print each key value at
+; most one time.
 ;
 ; While the printed model satisfies all assertions, when get-value evaluates a
 ; term for which yices2 master prints the value of that term in the printed

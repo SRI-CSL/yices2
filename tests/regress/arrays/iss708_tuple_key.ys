@@ -9,9 +9,10 @@
 ;; When get-value evaluates an equality between two arrays that have equal
 ;; elements at each index, the model evaluator shall print true.
 ;;
-;; When get-model, show-model or get-value prints the value of an array whose
-;; index sort contains an array sort, the model printer shall print each key
-;; value at most one time.
+;; While the model gives one result to each key value of an array whose index
+;; sort contains an array sort, when get-model, show-model or get-value prints
+;; the value of that array, the model printer shall print each key value at
+;; most one time.
 (define h::(-> bool bool))
 (define g::(-> bool bool))
 (define K::(-> (tuple (-> bool bool) int) int))
