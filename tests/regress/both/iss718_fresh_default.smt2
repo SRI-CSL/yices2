@@ -5,8 +5,8 @@
 ; two classes of function type between which the egraph holds a disequality.
 ;
 ; While the particle store holds no more particles of a finite type than the
-; type has values, when the egraph builds a model, the egraph shall give
-; different values to two particles of that type.
+; type has values, when the egraph builds a model, the egraph shall give each
+; fresh particle of that type a value that no other particle of that type has.
 ;
 ; a and b differ only by their default values: the default of b is #b0 (the
 ; class of the constant #b0), and the default of a is a fresh value of sort

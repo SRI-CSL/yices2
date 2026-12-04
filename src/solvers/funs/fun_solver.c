@@ -3560,8 +3560,8 @@ static void fun_solver_make_label_particles(fun_solver_t *solver, type_t sigma, 
  * use before the maps are built.
  *
  * When the function solver builds the maps of a model, the function solver
- * shall keep the number of particles of each finite type at or below the
- * number of values of that type.
+ * shall keep the number of particles of each finite type that has a fresh
+ * particle at or below the number of values of that type.
  *
  * The store makes a fresh particle of a finite type only while the type has
  * fewer particles than values, but it counts only the particles that exist.
@@ -3572,8 +3572,13 @@ static void fun_solver_make_label_particles(fun_solver_t *solver, type_t sigma, 
  * For a function type with range sigma, fun_solver_assign_base_values uses
  * p <= card(sigma) base values: the first labels of sigma, then the fresh
  * codes -1 ... -(p - number of labels). Function types with the same range
- * share the fresh particle of a code. Thus the labeled particles and the
- * fresh base values of type sigma are at most card(sigma) particles.
+ * share the fresh particle of a code. Thus the particles that this function
+ * makes of type sigma are at most card(sigma) particles.
+ *
+ * The egraph does not merge two classes of a function type that have one
+ * value. Thus a finite function type can have more labels than values. Then
+ * this function makes card(sigma) labels, sigma gets no fresh particle, and
+ * fun_solver_build_maps can add the other labels.
  */
 static void fun_solver_make_first_particles(fun_solver_t *solver, uint32_t n, thvar_t *v, pstore_t *store) {
   int_hset_t done;
@@ -3606,18 +3611,23 @@ static void fun_solver_make_first_particles(fun_solver_t *solver, uint32_t n, th
 
 #ifndef NDEBUG
 /*
- * Check that no particle set of a finite type has more particles
- * than the type has values.
+ * Check that no particle set of a finite type holds a fresh particle and
+ * more particles than the type has values. A set with no fresh particle
+ * can hold more: two classes of a function type can have one value.
  */
 static bool pstore_sets_within_card(pstore_t *store) {
   particle_set_t *set;
-  uint32_t i;
+  uint32_t i, j;
 
   for (i=0; i<store->psets.nsets; i++) {
     set = store->psets.set[i];
     if (set->arity == 1 && is_finite_type(store->types, set->type[0]) &&
         set->nelems > type_card(store->types, set->type[0])) {
-      return false;
+      for (j=0; j<set->nelems; j++) {
+        if (is_fresh_particle(store, set->data[j])) {
+          return false;
+        }
+      }
     }
   }
   return true;

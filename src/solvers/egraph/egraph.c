@@ -7586,7 +7586,8 @@ static value_t egraph_concretize_value(egraph_t *egraph, value_table_t *vtbl, pa
  *
  * While the particle store holds no more particles of a finite type than
  * the type has values, when the egraph builds a model, the egraph shall give
- * different values to two particles of that type.
+ * each fresh particle of that type a value that no other particle of that
+ * type has.
  *
  * - return a value of tau that no other particle of type tau has, or
  *   null_value if there is no such value.
@@ -7683,8 +7684,8 @@ static value_t egraph_concretize_value(egraph_t *egraph, value_table_t *vtbl, pa
          */
         v = egraph_value_free_of_particles(egraph, vtbl, x, tau);
         if (v == null_value) {
-          // only if the function solver made more particles of tau than tau
-          // has values (fun_solver_build_model checks this bound in debug)
+          // only if tau has a fresh particle and more particles than values
+          // (fun_solver_build_model checks this bound in debug)
           v = vtbl_make_object(vtbl, tau);
         }
       }

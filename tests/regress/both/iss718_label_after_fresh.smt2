@@ -2,8 +2,8 @@
 ; DPLL(T). MCSAT returned a correct model.
 ;
 ; When the function solver builds the maps of a model, the function solver
-; shall keep the number of particles of each finite type at or below the
-; number of values of that type.
+; shall keep the number of particles of each finite type that has a fresh
+; particle at or below the number of values of that type.
 ;
 ; When the egraph builds a model, the egraph shall give different values to
 ; two classes of function type between which the egraph holds a disequality.

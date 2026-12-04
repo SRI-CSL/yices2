@@ -5,8 +5,8 @@
 ; fun_solver_build_model does not call fun_solver_make_first_particles.
 ;
 ; When the function solver builds the maps of a model, the function solver
-; shall keep the number of particles of each finite type at or below the
-; number of values of that type.
+; shall keep the number of particles of each finite type that has a fresh
+; particle at or below the number of values of that type.
 ;
 ; To make the maps of v13 and v14 differ, the function solver made a fresh
 ; (_ BitVec 1) index. Then the function solver made two more (_ BitVec 1)
