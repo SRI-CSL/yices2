@@ -1,0 +1,2 @@
+sat
+(((or (= v (select G 0)) (= v (select G 1)) (= v (select G 2)) (= v (select G 3))) true))
