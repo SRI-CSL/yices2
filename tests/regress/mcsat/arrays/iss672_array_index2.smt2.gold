@@ -1,0 +1,16 @@
+sat
+((define-fun v0 () Bool true)
+ (define-fun v1 () Bool false)
+ (define-fun v2 () Bool false)
+ (define-fun v4 () (_ BitVec 1) #b1)
+ (define-fun v6 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) false true))
+ (define-fun v7 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) true true))
+ (define-fun v8 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) false true))
+ (define-fun v9 () (Array (Array Bool Bool) (_ BitVec 1)) ((as const (Array (Array Bool Bool) (_ BitVec 1))) #b0))
+ (define-fun v10 () (Array (Array Bool Bool) (_ BitVec 1)) ((as const (Array (Array Bool Bool) (_ BitVec 1))) #b0))
+ (define-fun
+   v11
+   ()
+   (Array (Array Bool Bool) (_ BitVec 1))
+   (store (store ((as const (Array (Array Bool Bool) (_ BitVec 1))) #b1) ((as const (Array Bool Bool)) true) #b0)
+          (store ((as const (Array Bool Bool)) false) false true) #b0)))

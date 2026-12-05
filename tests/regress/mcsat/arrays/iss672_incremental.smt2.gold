@@ -1,0 +1,7 @@
+sat
+((chk_0 true)
+ (chk_1 true))
+sat
+((chk_0 true)
+ (chk_2 true)
+ (chk_3 true))
