@@ -731,10 +731,13 @@ bool bool_plugin_explain_evaluation(plugin_t* plugin, term_t t, int_mset_t* vars
   const variable_db_t* var_db = bp->ctx->var_db;
   const mcsat_trail_t* trail = bp->ctx->trail;
 
-  // Boolean plugin only explains evaluation of assigned false literals
   const term_t t_unsigned = unsigned_term(t);
   const variable_t t_var = variable_db_get_variable_if_exists(var_db, t_unsigned);
-  if (t_var == variable_null) {
+  // While a Boolean equality has no value on the trail and both of its arguments have a value on the trail,
+  // when the MCSAT evaluator asks the bool plugin whether a literal of that equality evaluates to a Boolean
+  // value, the bool plugin shall report an answer of yes exactly when the values of the two arguments give
+  // that literal that value, and a variable set of exactly the variables of the two arguments.
+  if (t_var == variable_null || !trail_has_value(trail, t_var)) {
     // trying one step further to evaluate equality terms
     if (term_kind(bp->ctx->terms, t_unsigned) == EQ_TERM) {
       const composite_term_t* t_desc = eq_term_desc(bp->ctx->terms, t_unsigned);
@@ -759,8 +762,10 @@ bool bool_plugin_explain_evaluation(plugin_t* plugin, term_t t, int_mset_t* vars
         }
       }
     }
-    // couldn't evaluate
-    return false;
+    if (t_var == variable_null) {
+      // couldn't evaluate
+      return false;
+    }
   }
 
   int_mset_add(vars, t_var);
