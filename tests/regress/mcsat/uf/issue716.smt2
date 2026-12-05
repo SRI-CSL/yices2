@@ -1,8 +1,8 @@
 ; Issue #716: a debug build failed the assert in conflict_disjunct_get_variables (conflict.c).
 ; While a Boolean equality has no value on the trail and both of its arguments have a value on the trail,
 ; when the MCSAT evaluator asks the bool plugin whether a literal of that equality evaluates to a Boolean
-; value, the bool plugin shall answer yes exactly when the values of the two arguments give that literal
-; that value.
+; value, the bool plugin shall report an answer of yes exactly when the values of the two arguments give
+; that literal that value, and a variable set of exactly the variables of the two arguments.
 (set-logic QF_AUFLIA)
 (declare-fun b0 () Bool)
 (declare-fun b1 () Bool)
