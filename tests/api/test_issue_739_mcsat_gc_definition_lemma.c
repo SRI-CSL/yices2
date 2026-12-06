@@ -7,6 +7,10 @@
  * Issue #739: MCSAT stores a definition lemma, and mcsat_pop asserts the lemma again.
  * If yices_garbage_collect deletes the lemma term, the pop does not assert the lemma. When a
  * new term gets the id of the lemma, the pop asserts the new term in place of the lemma.
+ *
+ * Issue #741: during a check, a plugin can send a plain lemma, and MCSAT stores the lemma until
+ * the next assertion. If yices_garbage_collect deletes the lemma term, a new term can get the id
+ * of the lemma. Then the next assertion asserts the new term in place of the lemma.
  */
 
 #include <stdio.h>
@@ -15,9 +19,10 @@
 #include <yices.h>
 
 /*
- * The term table gives freed ids to new terms before it uses new slots. Without the fix, the
- * collection frees 14 terms in each division case and 1 term in the update case. Thus the new
- * terms get all the freed ids, and the ids of the lemmas are among them.
+ * The term table gives freed ids to new terms before it uses new slots. Without the fixes, the
+ * collection frees 14 terms in each division case, 1 term in the update case, and 6 terms in the
+ * plain-lemma case. Thus the new terms get all the freed ids, and the ids of the lemmas are among
+ * them.
  */
 #define NUM_NEW_TERMS 50
 
@@ -166,6 +171,45 @@ static void test_update(void) {
   check_pop_asserts_no_new_term(yices_eq(a, yices_update1(b, i, v)));
 }
 
+/*
+ * During the check, the UF plugin makes a diff witness for (/= f g). The witness has a scalar
+ * type, so the NA plugin sends the range lemma of the witness as a plain lemma. MCSAT stores the
+ * plain lemma until the next assertion. If the collection deletes the lemma, the next assertion
+ * asserts a new term in place of the lemma, and the answer is unsat. The right answer is sat.
+ */
+static void test_plain_lemma_after_check(void) {
+  context_t *ctx;
+  type_t scalar_type, fun_type;
+  term_t f, g, keep[2], q[NUM_NEW_TERMS];
+  uint32_t k;
+
+  ctx = make_mcsat_context();
+  scalar_type = yices_new_scalar_type(2);
+  fun_type = yices_function_type1(scalar_type, yices_bool_type());
+  f = yices_new_uninterpreted_term(fun_type);
+  g = yices_new_uninterpreted_term(fun_type);
+  assert_formula(ctx, yices_neq(f, g));
+  if (yices_check_context(ctx, NULL) != YICES_STATUS_SAT) {
+    fail("the check before the collection did not return sat");
+  }
+  keep[0] = f;
+  keep[1] = g;
+  yices_garbage_collect(keep, 2, NULL, 0, 0);
+  for (k = 0; k < NUM_NEW_TERMS; k++) {
+    q[k] = yices_new_uninterpreted_term(yices_bool_type());
+  }
+  for (k = 0; k < NUM_NEW_TERMS; k++) {
+    assert_formula(ctx, yices_not(q[k]));
+  }
+  // While an MCSAT context stores a plain lemma that MCSAT has not asserted yet, when
+  // `yices_garbage_collect` runs, the context shall keep the lemma.
+  if (yices_check_context(ctx, NULL) != YICES_STATUS_SAT) {
+    fail("the check after the collection did not return sat");
+  }
+
+  yices_free_context(ctx);
+}
+
 int main(void) {
   if (! yices_has_mcsat()) {
     return 1; // skipped: build without MCSAT
@@ -179,6 +223,8 @@ int main(void) {
   test_integer_division_lemmas_after_pop();
   yices_reset();
   test_update();
+  yices_reset();
+  test_plain_lemma_after_check();
   yices_exit();
   return 0;
 }
