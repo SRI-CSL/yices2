@@ -1,0 +1,4 @@
+sat
+(((= (store (store (store (store g0 a0 true) (store a2 #b1 true) true) (store a0 #b0 true) false) a2 false)
+   (store g1 (store (store (store a0 #b1 false) #b0 true) #b1 false) false))
+  true))

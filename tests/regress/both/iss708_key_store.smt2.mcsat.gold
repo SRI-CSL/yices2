@@ -1,0 +1,7 @@
+sat
+(((select (store A K 7) k0) 7))
+(((select (select (store M i (store A K 7)) 0) k0) 7))
+(((= (select (store A K 7) k0) (select (select (store M i (store A K 7)) 0) k0)) true))
+(((select (store (store A K 7) k0 8) K) 8))
+(((select (store (store A k0 8) K 7) k0) 7))
+(((store (store A K 7) k0 8) (store ((as const (Array (Array Bool Int) Int)) 2) ((as const (Array Bool Int)) 5) 8)))
