@@ -526,6 +526,8 @@ void bool_plugin_repropagate(bool_plugin_t* bp, trail_token_t* prop) {
   ivector_t* clauses = &bp->clauses_to_repropagate;
   uint32_t i, keep;
 
+  assert(trail_is_consistent(trail));
+
   for (i = 0, keep = 0; i < clauses->size; ++ i) {
     const clause_ref_t c_ref = clauses->data[i];
     const mcsat_clause_t* c = clause_db_get_clause(&bp->clause_db, c_ref);
@@ -534,10 +536,7 @@ void bool_plugin_repropagate(bool_plugin_t* bp, trail_token_t* prop) {
     assert(c->size == 1);
     assert(clause_level <= trail->decision_level_base);
 
-    if (!trail_is_consistent(trail)) {
-      // The conflict analysis backjumps, and the next re-check reads the clause again
-      clauses->data[keep ++] = c_ref;
-    } else if (!literal_has_value(l, trail)) {
+    if (!literal_has_value(l, trail)) {
       // While the literal of a one-literal clause is not false and that clause is not stale, when a backjump
       // removes the value of that literal, the bool plugin shall make that literal true at the current decision
       // level before the next decision.
@@ -550,14 +549,18 @@ void bool_plugin_repropagate(bool_plugin_t* bp, trail_token_t* prop) {
       // removed its value and before the bool plugin made it true, then the bool plugin shall report a conflict
       // on that clause before the next decision.
       bool_plugin_report_conflict(bp, prop, c_ref);
-      clauses->data[keep ++] = c_ref;
+      break;
     } else if (literal_get_level(l, trail) > clause_level) {
       clauses->data[keep ++] = c_ref;
     }
   }
-  ivector_shrink(clauses, keep);
 
-  bp->repropagate = !trail_is_consistent(trail);
+  // A conflict stops the loop. Keep the conflict clause and each clause after it for the next re-check.
+  bp->repropagate = i < clauses->size;
+  for (; i < clauses->size; ++ i) {
+    clauses->data[keep ++] = clauses->data[i];
+  }
+  ivector_shrink(clauses, keep);
 }
 
 /**
