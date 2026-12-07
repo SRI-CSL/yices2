@@ -484,6 +484,13 @@ void bool_plugin_add_new_clauses(bool_plugin_t* bp, trail_token_t* prop) {
 
     if (propagation_level >= 0) {
       const mcsat_clause_t* c = clause_db_get_clause(&bp->clause_db, c_ref);
+      // When the bool plugin adds a new clause that has a true literal, the bool plugin shall not assign a value to
+      // a literal of that clause during the addition of that clause.
+      // The attach sort puts the true literals first. Thus, the first literal is true when the clause has a true
+      // literal.
+      if (literal_is_true(c->literals[0], bp->ctx->trail)) {
+        continue;
+      }
       // If the clause propagates at current level, just propagate it
       assert(propagation_level <= bp->ctx->trail->decision_level);
       if (propagation_level == bp->ctx->trail->decision_level) {
