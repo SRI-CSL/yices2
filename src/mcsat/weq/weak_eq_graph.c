@@ -1512,11 +1512,18 @@ void filter_array_terms(const weq_graph_t* weq,
 /* filtered select terms in the select_terms vector,
  * according to the current array terms.
  * Basically, we keep select terms whose first argument (i.e. an array)
- * is present in the arrays_terms vector.
+ * has the value of a term in the array_terms vector.
  * Moreover, we filter terms that don't have values assigned in the trail.
+ *
+ * When the MCSAT solver returns sat, the model shall evaluate each
+ * assertion of the context to true.
+ * A select can read an array that is not an array term, for example an
+ * array that is only an argument of a function. When that array has the
+ * value of an array term, the array check and the model graph need the
+ * select too.
  */
 static
-void filter_select_terms(const weq_graph_t* weq,
+void filter_select_terms(weq_graph_t* weq,
                          ivector_t *select_terms,
                          const ivector_t *array_terms) {
   const term_table_t* terms = weq->ctx->terms;
@@ -1525,11 +1532,14 @@ void filter_select_terms(const weq_graph_t* weq,
   composite_term_t* select_desc;
   term_t t;
   term_kind_t t_kind;
-  int_hset_t array_terms_set;
-  init_int_hset(&array_terms_set, 0);
+  int_hset_t array_values;
+  init_int_hset(&array_values, 0);
 
   for (i = 0; i < array_terms->size; ++i) {
-    int_hset_add(&array_terms_set, array_terms->data[i]);
+    t = array_terms->data[i];
+    if (weq_graph_get_term_value(weq, t) != NULL) {
+      int_hset_add(&array_values, weq_graph_get_term_value_id(weq, t));
+    }
   }
 
   j = 0;
@@ -1547,7 +1557,8 @@ void filter_select_terms(const weq_graph_t* weq,
        */
       select_desc = app_term_desc(terms, t);
       t = select_desc->arg[0];
-      if (int_hset_member(&array_terms_set, t)) {
+      if (weq_graph_get_term_value(weq, t) != NULL &&
+          int_hset_member(&array_values, weq_graph_get_term_value_id(weq, t))) {
         select_terms->data[j++] = select_terms->data[i];
         break;
       }
@@ -1556,7 +1567,7 @@ void filter_select_terms(const weq_graph_t* weq,
   }
   ivector_shrink(select_terms, j);
 
-  delete_int_hset(&array_terms_set);
+  delete_int_hset(&array_values);
 }
 
 /* Returns true if all the select terms and arrays terms are fully
