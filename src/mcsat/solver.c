@@ -1504,6 +1504,22 @@ void mcsat_gc(mcsat_solver_t* mcsat, bool mark_and_gc_internal) {
 
     // Mark with the preprocessor
     preprocessor_gc_mark(&mcsat->preprocessor);
+
+    // While an MCSAT context stores a definition lemma, when `yices_garbage_collect` runs, the
+    // context shall keep the lemma.
+    // mcsat_pop asserts the stored lemmas again. A lemma that MCSAT asserts in an inconsistent
+    // scope gets no variable, so the marks of the live variables above do not mark the lemma.
+    for (i = 0; i < mcsat->plugin_definition_lemmas.size; ++ i) {
+      term_table_set_gc_mark(mcsat->terms, index_of(mcsat->plugin_definition_lemmas.data[i]));
+    }
+
+    // While an MCSAT context stores a plain lemma that MCSAT has not asserted yet, when
+    // `yices_garbage_collect` runs, the context shall keep the lemma.
+    // A plugin can send a plain lemma during a check. MCSAT asserts the lemma only at the next
+    // assertion, so the marks of the live variables above can miss the lemma.
+    for (i = 0; i < mcsat->plugin_lemmas.size; ++ i) {
+      term_table_set_gc_mark(mcsat->terms, index_of(mcsat->plugin_lemmas.data[i]));
+    }
   }
 
   // Done, destruct
