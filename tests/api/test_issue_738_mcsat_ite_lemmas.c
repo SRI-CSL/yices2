@@ -5,11 +5,7 @@
 
 /*
  * Issue #738: after a pop, an if-then-else term can keep its MCSAT variable, and then the ite plugin does not
- * send its lemmas again. The ite plugin also sends the lemmas as definition lemmas, and mcsat_pop asserts them
- * again.
- *
- * The first case runs yices_garbage_collect before the pop, in a scope that is inconsistent (#739). The second
- * case has no user push and no user pop. Its pop is the pop of the internal scope of a check with assumptions.
+ * send its lemmas again.
  */
 
 #include <stdio.h>
@@ -18,8 +14,8 @@
 #include <yices.h>
 
 /*
- * The term table gives freed ids to new terms before it uses new slots. If the collection deleted the lemmas,
- * the new terms would get the ids of the lemmas, and the pop would assert the new terms.
+ * The term table gives the freed ids to new terms first. Thus, if the collection deleted the lemmas, the pop
+ * would assert new terms.
  */
 #define NUM_NEW_TERMS 50
 
@@ -112,9 +108,8 @@ static void test_collection_in_inconsistent_scope(void) {
 }
 
 /*
- * In a context that supports push and pop, an MCSAT check with assumptions asserts the assumptions in an internal
- * scope. When the check returns sat, the next call pops that scope. Thus t gets its variable in the scope of the
- * first check, and the second check pops that scope.
+ * In push-pop mode, an MCSAT check with assumptions asserts the assumptions in an internal scope. When the check
+ * returns sat, the next call pops that scope. Thus the second check pops the scope where t got its variable.
  */
 static void test_check_with_assumptions(void) {
   context_t *ctx;

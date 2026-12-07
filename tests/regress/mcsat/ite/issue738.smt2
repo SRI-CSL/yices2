@@ -1,12 +1,8 @@
-; Issue #738: MCSAT answered sat to the last three check-sats. The UF plugin keeps (ite c a b) and its variable
-; alive across a pop. The pop removed the lemmas that the ite plugin sent for that term, and nothing sent them again.
+; Issue #738: MCSAT answered sat to the last three check-sats. A pop removed the lemmas of (ite c a b), but the UF
+; plugin kept the variable of the term, so the ite plugin did not send the lemmas again.
 ; While a non-Boolean if-then-else term t = (ite c a b) has an MCSAT variable, the MCSAT solver shall keep the
 ; formulas (=> c (= t a)), (=> (not c) (= t b)) and (or (= t a) (= t b)) asserted.
-; After the first pop, each check-sat needs some of these formulas to answer unsat:
-; - The second check-sat asserts c. The first formula makes t equal to a.
-; - The third check-sat asserts (not c). The second formula makes t equal to b.
-; - The last check-sat makes t different from a and from b. The third formula, or the first two together, make t
-;   equal to a or to b.
+; Each check-sat after the first pop needs some of these formulas to answer unsat.
 (set-logic ALL)
 (declare-fun c () Bool)
 (declare-fun a () (Array Int Int))

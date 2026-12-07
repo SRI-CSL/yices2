@@ -65,13 +65,11 @@ void ite_plugin_new_term_notify(plugin_t* plugin, term_t term, trail_token_t* pr
 
   // While a non-Boolean if-then-else term t = (ite c a b) has an MCSAT variable, the MCSAT solver shall keep the
   // formulas (=> c (= t a)), (=> (not c) (= t b)) and (or (= t a) (= t b)) asserted.
-  // A pop can keep the variable of t, and then MCSAT does not notify this plugin again. Thus the plugin sends the
-  // formulas as definition lemmas. mcsat_pop asserts a definition lemma of the popped scope again when the term of
-  // the lemma still has a variable after mcsat_gc.
-  // The plugin also sends the formulas as plain lemmas, so mcsat_flush_lemmas asserts each formula two times.
-  // mcsat_flush_lemmas puts all plain lemmas before the definition lemmas. Thus the plain lemmas keep the formulas at
-  // their place in the order of the lemmas. A version that sent only definition lemmas changed the order of the
-  // lemmas and the search. On one input that reaches the assert of #715, that version gave a wrong answer.
+  // A pop can keep the variable of t, and then MCSAT does not notify this plugin again. In that case, mcsat_pop
+  // asserts the definition lemmas again.
+  // mcsat_flush_lemmas puts the definition lemmas after all plain lemmas. Thus the plain lemmas keep the formulas at
+  // their place in the order of the lemmas. With only definition lemmas, one input that reaches the assert of #715
+  // gave a wrong answer.
   prop->lemma(prop, imp1);
   prop->lemma(prop, imp2);
   prop->lemma(prop, disj);
