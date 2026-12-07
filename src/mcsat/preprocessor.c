@@ -1575,6 +1575,18 @@ term_t preprocessor_apply(preprocessor_t* pre, term_t t, ivector_t* out, bool is
             current_pre = current;
           } else {
             current_pre = mk_composite(&pre->tm, current_kind, n, children.data);
+            // When the MCSAT preprocessor rebuilds an if-then-else term of function type into an update term, the
+            // MCSAT preprocessor shall replace each argument of that update term that is negated, or that is not a
+            // variable, a constant, an application or an update term, with a variable that the MCSAT preprocessor
+            // asserts equal to that argument.
+            if (term_kind(terms, current_pre) == UPDATE_TERM) {
+              term_t update_pre = preprocessor_get(pre, current_pre);
+              if (update_pre == NULL_TERM) {
+                // The UPDATE_TERM case purifies the arguments: preprocess the update first, then current again
+                ivector_push(pre_stack, current_pre);
+              }
+              current_pre = update_pre;
+            }
           }
         }
       }
