@@ -52,8 +52,17 @@ typedef struct {
    */
   bool reduce_requested;
 
-  /** Clauses to re-check for propagations. */
+  /**
+   * One-literal clauses that the plugin re-checks after a backjump. A one-literal clause has only one literal
+   * that is not false at the base level when the plugin adds the clause. The clause level is the base level at
+   * that time. The plugin keeps the clause level in the tag level of the clause. The plugin puts a one-literal
+   * clause in this list when the literal of the clause has a value above the base level. A one-literal clause
+   * has no watch. Thus, BCP does not see a backjump that removes the value of the literal.
+   */
   ivector_t clauses_to_repropagate;
+
+  /** True after a backjump, until the plugin re-checks the clauses in clauses_to_repropagate */
+  bool repropagate;
 
   /** The watch manager for BCP */
   bcp_watch_manager_t wlm;
@@ -144,6 +153,7 @@ void bool_plugin_construct(plugin_t* plugin, plugin_context_t* ctx) {
   init_ivector(&bp->clauses, 0);
   init_ivector(&bp->lemmas, 0);
   init_ivector(&bp->clauses_to_repropagate, 0);
+  bp->repropagate = false;
   bcp_watch_manager_construct(&bp->wlm);
   init_ivector(&bp->reason, 0);
   init_ivector(&bp->propagated, 0);
@@ -476,6 +486,8 @@ const mcsat_clause_t* bool_plugin_get_reason(bool_plugin_t* bp, variable_t x) {
  */
 static
 void bool_plugin_add_new_clauses(bool_plugin_t* bp, trail_token_t* prop) {
+  const mcsat_trail_t* trail = bp->ctx->trail;
+
   // Attach all the clauses
   for (uint32_t i = 0; i < bp->clauses_to_add.size; ++ i) {
     // Get the clause and attach it
@@ -484,28 +496,68 @@ void bool_plugin_add_new_clauses(bool_plugin_t* bp, trail_token_t* prop) {
 
     if (propagation_level >= 0) {
       const mcsat_clause_t* c = clause_db_get_clause(&bp->clause_db, c_ref);
+      const mcsat_literal_t l = c->literals[0];
       // When the bool plugin adds a new clause that has a true literal, the bool plugin shall not assign a value to
       // a literal of that clause during the addition of that clause.
       // The attach sort puts the true literals first. Thus, the first literal is true when the clause has a true
       // literal.
-      if (literal_is_true(c->literals[0], bp->ctx->trail)) {
-        continue;
+      if (!literal_is_true(l, trail)) {
+        assert(propagation_level <= trail->decision_level);
+        bool_plugin_propagate_literal(bp, l, prop, c_ref);
       }
-      // If the clause propagates at current level, just propagate it
-      assert(propagation_level <= bp->ctx->trail->decision_level);
-      if (propagation_level == bp->ctx->trail->decision_level) {
-        bool_plugin_propagate_literal(bp, c->literals[0], prop, c_ref);
-      } else {
-        // Propagates at lower level (this happens with assumptions)
-        // we don't currently repropagate since we don't need to
+      // A backjump can remove the value of the literal of a one-literal clause. Keep the clause for the re-check.
+      if (c->size == 1 && literal_get_level(l, trail) > trail->decision_level_base) {
+        clause_db_get_tag(&bp->clause_db, c_ref)->level = trail->decision_level_base;
         ivector_push(&bp->clauses_to_repropagate, c_ref);
-        bool_plugin_propagate_literal(bp, c->literals[0], prop, c_ref);
       }
     }
   }
 
   // Done with the clause, reset
   ivector_reset(&bp->clauses_to_add);
+}
+
+/**
+ * Re-check the clauses in clauses_to_repropagate after a backjump.
+ */
+static
+void bool_plugin_repropagate(bool_plugin_t* bp, trail_token_t* prop) {
+  const mcsat_trail_t* trail = bp->ctx->trail;
+  ivector_t* clauses = &bp->clauses_to_repropagate;
+  uint32_t i, keep;
+
+  for (i = 0, keep = 0; i < clauses->size; ++ i) {
+    const clause_ref_t c_ref = clauses->data[i];
+    const mcsat_clause_t* c = clause_db_get_clause(&bp->clause_db, c_ref);
+    const mcsat_literal_t l = c->literals[0];
+    const uint32_t clause_level = clause_db_get_tag(&bp->clause_db, c_ref)->level;
+    assert(c->size == 1);
+    assert(clause_level <= trail->decision_level_base);
+
+    if (!trail_is_consistent(trail)) {
+      // The conflict analysis backjumps, and the next re-check reads the clause again
+      clauses->data[keep ++] = c_ref;
+    } else if (!literal_has_value(l, trail)) {
+      // While the literal of a one-literal clause is not false and that clause is not stale, when a backjump
+      // removes the value of that literal, the bool plugin shall make that literal true at the current decision
+      // level before the next decision.
+      bool_plugin_propagate_literal(bp, l, prop, c_ref);
+      if (trail->decision_level > clause_level) {
+        clauses->data[keep ++] = c_ref;
+      }
+    } else if (literal_is_false(l, trail)) {
+      // While a one-literal clause is not stale, if the literal of that clause becomes false after a backjump
+      // removed its value and before the bool plugin made it true, then the bool plugin shall report a conflict
+      // on that clause before the next decision.
+      bool_plugin_report_conflict(bp, prop, c_ref);
+      clauses->data[keep ++] = c_ref;
+    } else if (literal_get_level(l, trail) > clause_level) {
+      clauses->data[keep ++] = c_ref;
+    }
+  }
+  ivector_shrink(clauses, keep);
+
+  bp->repropagate = !trail_is_consistent(trail);
 }
 
 /**
@@ -519,6 +571,10 @@ void bool_plugin_propagate(plugin_t* plugin, trail_token_t* prop) {
 
   // Add any new clauses
   bool_plugin_add_new_clauses(bp, prop);
+
+  if (bp->repropagate && trail_is_consistent(trail)) {
+    bool_plugin_repropagate(bp, prop);
+  }
 
   if (ctx_trace_enabled(bp->ctx, "bool::propagate")) {
     ctx_trace_printf(bp->ctx, "trail:\n");
@@ -810,6 +866,8 @@ void bool_plugin_pop(plugin_t* plugin) {
       &bp->propagated_size,
       NULL);
 
+  bp->repropagate = bp->clauses_to_repropagate.size > 0;
+
   assert(bp->propagated.size >= bp->propagated_size);
   while (bp->propagated.size > bp->propagated_size) {
     const variable_t propagated_var = ivector_pop2(&bp->propagated);
@@ -986,6 +1044,17 @@ void bool_plugin_remove_stale_clauses(bool_plugin_t* bp) {
     }
   }
   ivector_shrink(&bp->lemmas, to_keep);
+
+  // While a one-literal clause is stale, the bool plugin shall not use that clause to assign a value to the
+  // literal of that clause.
+  // A one-literal clause becomes stale when a user pop sets the base level less than the clause level.
+  for (i = 0, to_keep = 0; i < bp->clauses_to_repropagate.size; ++ i) {
+    const clause_ref_t clause_ref = bp->clauses_to_repropagate.data[i];
+    if (clause_db_get_tag(db, clause_ref)->level <= base_level) {
+      bp->clauses_to_repropagate.data[to_keep++] = clause_ref;
+    }
+  }
+  ivector_shrink(&bp->clauses_to_repropagate, to_keep);
 }
 
 static
