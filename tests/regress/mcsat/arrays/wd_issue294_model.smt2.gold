@@ -1,7 +1,7 @@
 sat
 ((define-fun x0 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) false true))
  (define-fun v16 () Bool true)
- (define-fun A1 () (Array Bool Bool) ((as const (Array Bool Bool)) true))
+ (define-fun A1 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) false true))
  (define-fun A2 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) false true))
  (define-fun
    A3
