@@ -81,6 +81,9 @@ typedef struct eq_graph_s {
   /** Map from eqality pairs to ids */
   pmap2_t eq_pair_to_id;
 
+  /** Map from argument pairs to ids */
+  pmap2_t arg_pair_to_id;
+
   /** List of the kinds added in order */
   ivector_t kind_list;
 
@@ -134,6 +137,9 @@ typedef struct eq_graph_s {
 
   /** The hash map of equality pair representatives. */
   pmap2_t eq_pair_to_rep;
+
+  /** The hash map of argument pair representatives. */
+  pmap2_t arg_pair_to_rep;
 
   /** The plugin context */
   plugin_context_t* ctx;

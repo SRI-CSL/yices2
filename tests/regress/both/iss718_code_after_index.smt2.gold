@@ -1,0 +1,2 @@
+sat
+(((= (select v10 v3) (select v10 v11)) true))

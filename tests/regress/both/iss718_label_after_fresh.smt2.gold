@@ -1,0 +1,4 @@
+sat
+(((= a2_0 a2_1) false)
+ ((= a2_0 a2_2) false)
+ ((= a2_1 a2_2) false))

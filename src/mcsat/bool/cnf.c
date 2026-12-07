@@ -60,7 +60,12 @@ void cnf_add_clause(cnf_t* cnf, const mcsat_literal_t* lits, uint32_t lits_size,
     if (literal_has_value(lits[i], cnf->ctx->trail)) {
       if (literal_get_value(lits[i], cnf->ctx->trail)) {
         // true literal, true clause
-        goto finish;
+        // When the CNF converter makes a definition clause or a lemma clause that has no literal true at the base
+        // level, the CNF converter shall give that clause to the bool plugin.
+        // A backjump can remove a value above the base level, and the CNF converter does not make the clause again.
+        if (literal_has_value_at_base(lits[i], cnf->ctx->trail)) {
+          goto finish;
+        }
       } else {
         // false literal, just skip it
       }

@@ -1,0 +1,3 @@
+sat
+(((= a b) false))
+(((or (distinct (select a #b0) (select b #b0)) (distinct (select a #b1) (select b #b1))) true))

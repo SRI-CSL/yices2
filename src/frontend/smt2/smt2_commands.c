@@ -7461,6 +7461,14 @@ void smt2_reset_assertions(void) {
       if (!g->global_decls) {
         yices_reset_tables();
         int_hmap_reset(&g->array_const_terms);
+
+        // While `:global-declarations` is false, when the SMT-LIB front end executes
+        // `(reset-assertions)`, the SMT-LIB front end shall set the value of
+        // `:yices-mcsat-var-order` to the empty list.
+        // SMT-LIB 2.6, section 4.2.2, says that `(reset-assertions)` keeps each value that set-option
+        // sets. This option is an exception, because yices_reset_tables() deletes the terms of the
+        // order and new terms take their ids.
+        ivector_reset(&g->var_order);
       }
 
       // build a fresh empty context
