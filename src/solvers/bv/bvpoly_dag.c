@@ -165,7 +165,7 @@ static void alloc_flip_vector(bvc_dag_t *dag) {
 static void extend_flip_vector(bvc_dag_t *dag, uint32_t n) {
   assert(dag->size < n);
   if (dag->flipped != NULL) {
-    dag->flipped = extend_bitvector0(dag->flipped, dag->size, n);
+    dag->flipped = extend_bitvector0(dag->flipped, n, dag->size);
   }
 }
 
