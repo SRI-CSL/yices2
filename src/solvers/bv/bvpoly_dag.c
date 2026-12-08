@@ -435,6 +435,9 @@ void reset_bvc_dag(bvc_dag_t *dag) {
   ivector_reset(&dag->use_buffer);
   int_queue_reset(&dag->node_queue);
   int_queue_reset(&dag->flip_queue);
+
+  // node ids restart at 1, so the flip bits of the previous compilation are stale
+  delete_flip_vector(dag);
 }
 
 
