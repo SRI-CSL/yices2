@@ -1,6 +1,4 @@
 ; Issue #730: wrong sat after push/check-sat/pop/check-sat.
-; reset_bvc_dag did not clear the flip bits, so the next compilation
-; read stale flip bits for reused node ids.
 (set-logic QF_BV)
 (declare-fun r () (_ BitVec 4))
 (declare-fun j () (_ BitVec 4))

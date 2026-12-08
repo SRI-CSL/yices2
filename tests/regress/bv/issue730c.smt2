@@ -1,6 +1,4 @@
-; Issue #730, 70-bit version: bit-vectors wider than 64 bits go through a
-; different path of the bvpoly compiler (bvc_dag_poly instead of
-; bvc_dag_poly64), with the same stale flip bits.
+; Issue #730, 70 bits: bit-vectors wider than 64 bits use a different compiler path.
 (set-logic QF_BV)
 (declare-fun r () (_ BitVec 70))
 (declare-fun j () (_ BitVec 70))
