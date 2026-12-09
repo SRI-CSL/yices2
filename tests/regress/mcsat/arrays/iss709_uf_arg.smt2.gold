@@ -1,0 +1,8 @@
+sat
+((chk_1 true))
+((define-fun v1_0 () Bool false)
+ (define-fun v1_1 () Bool false)
+ (define-fun v2_0 () (Array Bool Bool) ((as const (Array Bool Bool)) false))
+ (define-fun v2_4 () (Array Bool Bool) ((as const (Array Bool Bool)) false))
+ (define-fun f2 ((x!0 (Array Bool Bool))) (_ BitVec 1)
+   (ite (= x!0 (store ((as const (Array Bool Bool)) false) true true)) #b1 (ite (= x!0 ((as const (Array Bool Bool)) true)) #b1 #b0))))
