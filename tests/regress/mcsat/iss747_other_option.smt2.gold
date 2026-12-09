@@ -1,0 +1,2 @@
+(error "in (set-option :yices-random-seed ...): integer required")
+(x)

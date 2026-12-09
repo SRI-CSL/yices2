@@ -4178,7 +4178,8 @@ term_t mk_update(term_manager_t *manager, term_t fun, uint32_t n, const term_t a
   // singleton function type
   tau = term_type(tbl, fun);
   if (is_unit_type(manager->types, tau)) {
-    assert(unit_type_rep(tbl, tau) == fun);
+    // all terms of a unit type are equal, but fun need not be the representative
+    // (e.g., a fresh uninterpreted term)
     return fun;
   }
 
@@ -4333,7 +4334,7 @@ term_t mk_tuple_update(term_manager_t *manager, term_t tuple, uint32_t index, te
   // singleton type
   tau = term_type(manager->terms, tuple);
   if (is_unit_type(manager->types, tau)) {
-    assert(unit_type_rep(manager->terms, tau) == tuple);
+    // all terms of a unit type are equal, but tuple need not be the representative
     return tuple;
   }
 
