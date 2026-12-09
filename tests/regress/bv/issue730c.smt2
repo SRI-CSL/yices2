@@ -1,0 +1,12 @@
+; Issue #730, 70 bits: bit-vectors wider than 64 bits use a different compiler path.
+(set-logic QF_BV)
+(declare-fun r () (_ BitVec 70))
+(declare-fun j () (_ BitVec 70))
+(declare-fun k () (_ BitVec 70))
+(assert (= (bvsub k j) r))
+(assert (= (bvadd (_ bv1 70) j (bvneg k)) (_ bv0 70)))
+(assert (not (= (bvmul (_ bv4 70) r) (_ bv4 70))))
+(push 1)
+(check-sat)
+(pop 1)
+(check-sat)

@@ -345,6 +345,7 @@ typedef struct smt2_globals_s {
   bool force_dpllt;                // force cdcl(t) architecture
   mcsat_options_t mcsat_options;   // options for the mcsat solver
   ivector_t var_order;             // order in which mcsat needs to assign variables
+  ivector_t param_terms;           // terms of the list value of the option being set
   
   // exists/forall solver
   bool efmode;                     // true to use the exists_forall solver

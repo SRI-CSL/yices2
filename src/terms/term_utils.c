@@ -1108,7 +1108,9 @@ static bool disequal_update_terms(term_table_t *tbl, term_t x, term_t y, bool ch
   composite_term_t *update_x, *update_y;
   int32_t i, n;
 
-  assert(term_type(tbl, x) == term_type(tbl, y));
+  // x and y have compatible types, not necessarily the same type
+  // (e.g., (Array Int Int) and (Array Int Real))
+  assert(compatible_types(tbl->types, term_type(tbl, x), term_type(tbl, y)));
 
   update_x = update_term_desc(tbl, x);
   update_y = update_term_desc(tbl, y);
