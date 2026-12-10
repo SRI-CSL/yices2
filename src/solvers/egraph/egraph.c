@@ -21,6 +21,7 @@
 #include "utils/bit_tricks.h"
 #include "utils/hash_functions.h"
 #include "utils/index_vectors.h"
+#include "utils/int_hash_sets.h"
 #include "utils/memalloc.h"
 #include "utils/ptr_partitions.h"
 
@@ -7576,6 +7577,68 @@ static type_t egraph_real_type_of_class(egraph_t *egraph, class_t c) {
 }
 
 
+static value_t egraph_concretize_value(egraph_t *egraph, value_table_t *vtbl, particle_t x);
+
+/*
+ * Value for the fresh particle x of finite type tau when vtbl already
+ * holds all the values of tau. Some of these values belong to no particle
+ * (for example, map keys made by vtbl_mk_function).
+ *
+ * While the particle store holds no more particles of a finite type than
+ * the type has values, when the egraph builds a model, the egraph shall give
+ * each fresh particle of that type a value that no other particle of that
+ * type has.
+ *
+ * - return a value of tau that no other particle of type tau has, or
+ *   null_value if there is no such value.
+ */
+static value_t egraph_value_free_of_particles(egraph_t *egraph, value_table_t *vtbl, particle_t x, type_t tau) {
+  pstore_t *pstore;
+  particle_set_t *set;
+  int_hset_t used;
+  uint32_t i, n;
+  particle_t y;
+  value_t v;
+
+  assert(is_finite_type(egraph->types, tau));
+
+  pstore = egraph->mdl.pstore;
+  set = pstore_find_set_for_type(pstore, tau);
+  assert(set != NULL);
+
+  init_int_hset(&used, 0);
+  n = set->nelems;
+  for (i=0; i<n; i++) {
+    y = set->data[i];
+    if (y != x) {
+      v = particle_concrete_value(pstore, y);
+      if (v == null_value && particle_kind(pstore, y) == LABEL_PARTICLE) {
+        v = egraph_concretize_value(egraph, vtbl, y);
+      }
+      // a fresh particle that is not concrete yet will avoid the value of x
+      if (v != null_value) {
+        int_hset_add(&used, v);
+      }
+    }
+  }
+
+  // if n <= card(tau), the other particles have at most n-1 values: one of the first n values is free
+  if (n > type_card(egraph->types, tau)) {
+    n = type_card(egraph->types, tau);
+  }
+  v = null_value;
+  for (i=0; i<n; i++) {
+    v = vtbl_gen_object(vtbl, tau, i);
+    if (! int_hset_member(&used, v)) break;
+    v = null_value;
+  }
+
+  delete_int_hset(&used);
+
+  return v;
+}
+
+
 /*
  * Convert an abstract value (particle x) to a concrete value
  * - the particle is from egraph->mdl.pstore
@@ -7609,11 +7672,22 @@ static value_t egraph_concretize_value(egraph_t *egraph, value_table_t *vtbl, pa
       tau = fresh_particle_type(pstore, x);
       v = make_fresh_value(egraph->mdl.fval_maker, tau);
       if (v == null_value) {
-        // tau is finite and all its values are already used: no fresh value
-        // exists. Fall back to an arbitrary one. This particle is a function's
-        // default (its value outside the explicit domain), where any value of
-        // type tau is fine; distinctness is enforced separately (fun_solver.c).
-        v = vtbl_make_object(vtbl, tau);
+        /*
+         * tau is finite and vtbl holds all its values. The function solver
+         * can make two functions differ only by their defaults (a fresh
+         * particle and another particle), so the value of x must differ from
+         * the values of the other particles of type tau.
+         *
+         * When the egraph builds a model, the egraph shall give different
+         * values to two classes of function type between which the egraph
+         * holds a disequality.
+         */
+        v = egraph_value_free_of_particles(egraph, vtbl, x, tau);
+        if (v == null_value) {
+          // only if tau has a fresh particle and more particles than values
+          // (fun_solver_build_model checks this bound in debug)
+          v = vtbl_make_object(vtbl, tau);
+        }
       }
       break;
 

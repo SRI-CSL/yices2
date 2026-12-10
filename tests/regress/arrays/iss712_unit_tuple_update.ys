@@ -1,0 +1,7 @@
+; Issue #712: same as iss712_unit_function_update, for tuple-update of a unit tuple type.
+(define-type U1 (scalar only))
+(define-type T (tuple U1))
+(define t::T)
+(define u::T (tuple-update t 1 only))
+(assert (= u t))
+(check)

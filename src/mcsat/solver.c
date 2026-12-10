@@ -1504,6 +1504,34 @@ void mcsat_gc(mcsat_solver_t* mcsat, bool mark_and_gc_internal) {
 
     // Mark with the preprocessor
     preprocessor_gc_mark(&mcsat->preprocessor);
+
+    // While an MCSAT context stores a definition lemma, when `yices_garbage_collect` runs, the
+    // context shall keep the lemma.
+    // mcsat_pop asserts the stored lemmas again. A lemma that MCSAT asserts in an inconsistent
+    // scope gets no variable, so the marks of the live variables above do not mark the lemma.
+    for (i = 0; i < mcsat->plugin_definition_lemmas.size; ++ i) {
+      term_table_set_gc_mark(mcsat->terms, index_of(mcsat->plugin_definition_lemmas.data[i]));
+    }
+
+    // While an MCSAT context stores a plain lemma that MCSAT has not asserted yet, when
+    // `yices_garbage_collect` runs, the context shall keep the lemma.
+    // A plugin can send a plain lemma during a check. MCSAT asserts the lemma only at the next
+    // assertion, so the marks of the live variables above can miss the lemma.
+    for (i = 0; i < mcsat->plugin_lemmas.size; ++ i) {
+      term_table_set_gc_mark(mcsat->terms, index_of(mcsat->plugin_lemmas.data[i]));
+    }
+
+    // While an MCSAT context stores a term in its initial variable order or in its fixed variable order,
+    // `yices_garbage_collect` shall not delete that term.
+    // A term of an order can have no live variable, for example after a pop. For a satellite,
+    // mcsat_satellite_gc_mark calls mcsat_gc_mark. The satellite context `mcsat->ctx` holds copies
+    // of the two orders.
+    for (i = 0; i < mcsat->ctx->mcsat_var_order.size; ++ i) {
+      term_table_set_gc_mark(mcsat->terms, index_of(mcsat->ctx->mcsat_var_order.data[i]));
+    }
+    for (i = 0; i < mcsat->ctx->mcsat_initial_var_order.size; ++ i) {
+      term_table_set_gc_mark(mcsat->terms, index_of(mcsat->ctx->mcsat_initial_var_order.data[i]));
+    }
   }
 
   // Done, destruct

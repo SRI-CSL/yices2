@@ -119,6 +119,48 @@ void check_initial_order(void) {
 
 }
 
+typedef smt_status_t (*set_order_fun_t)(context_t *ctx, uint32_t n, const term_t t[]);
+
+/*
+ * Issue #743: yices_garbage_collect deleted a term when only a variable order of the context stored the term.
+ * The test asserts (> x 0) in a scope and then pops that scope. After the pop, only the order stores x.
+ */
+void check_order_term_after_gc(set_order_fun_t set_order) {
+  ctx_config_t* config = yices_new_config();
+  yices_set_config(config, "solver-type", "mcsat");
+  yices_set_config(config, "mode", "push-pop");
+  context_t* ctx = yices_new_context(config);
+  yices_free_config(config);
+  assert(ctx != NULL);
+
+  term_t x = yices_new_uninterpreted_term(yices_real_type());
+  term_t y = yices_new_uninterpreted_term(yices_real_type());
+
+  smt_status_t status;
+  status = set_order(ctx, 1, &x);
+  assert(status == YICES_STATUS_IDLE);
+
+  yices_push(ctx);
+  yices_assert_formula(ctx, yices_arith_gt0_atom(x));
+  status = yices_check_context(ctx, NULL);
+  assert(status == YICES_STATUS_SAT);
+  yices_pop(ctx);
+
+  // The collection keeps only y
+  yices_garbage_collect(&y, 1, NULL, 0, 0);
+
+  // While an MCSAT context stores a term in its initial variable order or in its fixed variable order,
+  // `yices_garbage_collect` shall not delete that term.
+  assert(yices_type_of_term(x) == yices_real_type());
+
+  // The next check reads the order again
+  yices_assert_formula(ctx, yices_arith_gt0_atom(y));
+  status = yices_check_context(ctx, NULL);
+  assert(status == YICES_STATUS_SAT);
+
+  yices_free_context(ctx);
+}
+
 int main(void)
 {
   if (! yices_has_mcsat()) {
@@ -128,6 +170,8 @@ int main(void)
 
   check_fixed_order();
   check_initial_order();
+  check_order_term_after_gc(yices_mcsat_set_fixed_var_order);
+  check_order_term_after_gc(yices_mcsat_set_initial_var_order);
 
   yices_exit();
 
