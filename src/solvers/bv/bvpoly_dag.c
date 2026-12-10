@@ -165,7 +165,7 @@ static void alloc_flip_vector(bvc_dag_t *dag) {
 static void extend_flip_vector(bvc_dag_t *dag, uint32_t n) {
   assert(dag->size < n);
   if (dag->flipped != NULL) {
-    dag->flipped = extend_bitvector0(dag->flipped, dag->size, n);
+    dag->flipped = extend_bitvector0(dag->flipped, n, dag->size);
   }
 }
 
@@ -435,6 +435,9 @@ void reset_bvc_dag(bvc_dag_t *dag) {
   ivector_reset(&dag->use_buffer);
   int_queue_reset(&dag->node_queue);
   int_queue_reset(&dag->flip_queue);
+
+  // node ids restart at 1, so the flip bits of the previous compilation are stale
+  delete_flip_vector(dag);
 }
 
 

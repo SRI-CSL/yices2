@@ -2081,6 +2081,9 @@ static type_t cheap_sup(type_table_t *table, type_t tau1, type_t tau2) {
     break;
 
   case FF_TYPE:
+    if (type_desc(table, tau2)->kind != FF_TYPE) {
+      return NULL_TYPE;
+    }
     // a finite field of size any is less than any other finite field type
     if (ff_type_size_any(table, tau1)) return tau2;
     if (ff_type_size_any(table, tau2)) return tau1;

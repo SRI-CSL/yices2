@@ -4826,6 +4826,7 @@ static void init_smt2_globals(smt2_globals_t *g) {
   g->mcsat = false;
   g->force_dpllt = false;
   init_ivector(&g->var_order, 0);
+  init_ivector(&g->param_terms, 0);
   init_mcsat_options(&g->mcsat_options);
   g->efmode = false;
   init_ef_client(&g->ef_client);
@@ -4931,6 +4932,7 @@ static void delete_smt2_globals(smt2_globals_t *g) {
   }
   delete_ivector(&g->assertions);
   delete_ivector(&g->var_order);
+  delete_ivector(&g->param_terms);
 
   delete_smt2_pattern_map(&g->term_patterns);
 
@@ -5903,8 +5905,10 @@ static void aval2param_val(smt2_globals_t *g, aval_t avalue, param_val_t *param_
   case ATTR_BV:
   case ATTR_LIST: {
     if (is_good_var_list(g, avalue)) {
+      // the option handler decides what to do with the terms
+      ivector_reset(&g->param_terms);
       param_val->tag       = PARAM_VAL_TERMS;
-      param_val->val.terms = &g->var_order;
+      param_val->val.terms = &g->param_terms;
       attr_list_t* d = aval_list(g->avtbl, avalue);
       uint32_t n = d->nelems;
       for (uint32_t i=0; i<n; i++) {
@@ -6481,9 +6485,11 @@ static void yices_set_option(smt2_globals_t *g, const char *param, const param_v
 
   case PARAM_MCSAT_VAR_ORDER:
     if (param_val_to_terms(param, val, &terms, &reason)) {
+      // replace the previous order
+      ivector_copy(&g->var_order, terms->data, terms->size);
       context = g->ctx;
       if (context != NULL) {
-        ivector_copy(&context->mcsat_var_order, terms->data, terms->size);
+        ivector_copy(&context->mcsat_var_order, g->var_order.data, g->var_order.size);
       }
     }
     break;
@@ -7461,6 +7467,14 @@ void smt2_reset_assertions(void) {
       if (!g->global_decls) {
         yices_reset_tables();
         int_hmap_reset(&g->array_const_terms);
+
+        // While `:global-declarations` is false, when the SMT-LIB front end executes
+        // `(reset-assertions)`, the SMT-LIB front end shall set the value of
+        // `:yices-mcsat-var-order` to the empty list.
+        // SMT-LIB 2.6, section 4.2.2, says that `(reset-assertions)` keeps each value that set-option
+        // sets. This option is an exception, because yices_reset_tables() deletes the terms of the
+        // order and new terms take their ids.
+        ivector_reset(&g->var_order);
       }
 
       // build a fresh empty context

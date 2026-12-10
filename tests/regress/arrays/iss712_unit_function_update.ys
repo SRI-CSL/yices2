@@ -1,0 +1,6 @@
+; Issue #712: update of a function of a unit type used to fail an assertion in debug builds.
+(define-type U1 (scalar only))
+(define k::(-> int U1))
+(define x::(-> int U1) (update k (5) only))
+(assert (= x k))
+(check)
