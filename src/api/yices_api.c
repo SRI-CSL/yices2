@@ -11217,6 +11217,7 @@ int32_t _o_yices_model_make_function(model_t *model, type_t fun_type, uint32_t n
   value_map_t *m;
   type_t range;
   uint32_t i, j, arity;
+  int32_t k;
 
   if (! check_good_type(__yices_globals.types, fun_type) ||
       ! is_function_type(__yices_globals.types, fun_type)) {
@@ -11272,7 +11273,14 @@ int32_t _o_yices_model_make_function(model_t *model, type_t fun_type, uint32_t n
     }
   }
 
-  f = vtbl_mk_function(vtbl, fun_type, n, a, def_v);
+  k = vtbl_check_function_maps(vtbl, fun_type, n, a);
+  if (k < 0) {
+    safe_free(a);
+    set_error_code(MDL_CONSTRUCTION_FAILED);
+    return -1;
+  }
+
+  f = vtbl_mk_function(vtbl, fun_type, (uint32_t) k, a, def_v);
   safe_free(a);
   get_yval(vtbl, f, fun);
 

@@ -1,0 +1,3 @@
+sat
+(((select (select k34 k33) true) (/ 3 2)))
+(((= (select k34 k33) (select k34 k33)) true))
