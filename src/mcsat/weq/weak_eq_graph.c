@@ -107,20 +107,32 @@ void weq_graph_assert_generated_equality_sensitive(weq_graph_t* weq, const char*
     return;
   }
   tau = term_type(weq->ctx->terms, lhs);
-  assert(tau == term_type(weq->ctx->terms, rhs) &&
-         "WEQ generated equality on mismatched types");
+  if (tau != term_type(weq->ctx->terms, rhs)) {
+    tau = super_type(weq->ctx->types, tau, term_type(weq->ctx->terms, rhs));
+  }
+  assert(tau != NULL_TYPE && "WEQ generated equality on mismatched types");
   assert(mcsat_branch_type_is_equality_sensitive(weq->ctx, tau) &&
          "WEQ generated equality on non-sensitive type");
 }
 #endif
 
+/*
+ * When the MCSAT solver returns sat, the model shall evaluate each
+ * assertion of the context to true.
+ * One class of the eq graph can hold an Int array and a Real array. Thus
+ * lhs and rhs can have two compatible types, for example Int and Real. For
+ * two function types, the sensitivity test uses their super type.
+ */
 static
 bool weq_graph_pair_allows_diseq_reason(weq_graph_t* weq, term_t lhs, term_t rhs) {
   type_t tau;
 
   tau = term_type(weq->ctx->terms, lhs);
   if (tau != term_type(weq->ctx->terms, rhs)) {
-    return false;
+    tau = super_type(weq->ctx->types, tau, term_type(weq->ctx->terms, rhs));
+    if (tau == NULL_TYPE) {
+      return false;
+    }
   }
 
   return type_kind(weq->ctx->types, tau) != FUNCTION_TYPE ||
@@ -1278,8 +1290,15 @@ bool weq_graph_array_read_over_write_check(weq_graph_t* weq, ivector_t* conflict
       term_t t_j = select_terms->data[j];
       type_t t_j_type = term_type(terms, t_j);
       composite_term_t* e_j_desc = app_term_desc(terms, t_j);
+      /*
+       * When the MCSAT solver returns sat, the model shall evaluate each
+       * assertion of the context to true.
+       * One class of the eq graph can hold an Int array and a Real array.
+       * Thus t_i and t_j can have two compatible types, for example Int and Real.
+       */
       if (t_i == t_j ||
-          t_i_type != t_j_type ||
+          (t_i_type != t_j_type &&
+           !compatible_types(weq->ctx->types, t_i_type, t_j_type)) ||
           weq_graph_app_index_arity(e_i_desc) != weq_graph_app_index_arity(e_j_desc) ||
           !weq_graph_index_vectors_equal(weq, weq_graph_app_index_arity(e_i_desc),
                                          weq_graph_app_indices(e_i_desc),

@@ -1,0 +1,32 @@
+sat
+((chk_0 true)
+ (chk_1 true)
+ (chk_2 true)
+ (chk_3 true)
+ (chk_4 true))
+((define-fun v0_0 () (_ BitVec 2) #b00)
+ (define-fun v0_1 () (_ BitVec 2) #b00)
+ (define-fun v1_0 () Bool true)
+ (define-fun v1_1 () Bool false)
+ (define-fun v2_2 () Int 0)
+ (define-fun v4_1 () Real 0.0)
+ (define-fun v5_0 () (Array (_ BitVec 2) Int) (store (store ((as const (Array (_ BitVec 2) Int)) 0) #b10 1) #b01 (- 1)))
+ (define-fun v5_2 () (Array (_ BitVec 2) Int) (store (store ((as const (Array (_ BitVec 2) Int)) 0) #b10 1) #b01 (- 1)))
+ (define-fun v6_0 () (Array (_ BitVec 2) Real) (store (store ((as const (Array (_ BitVec 2) Real)) (- 1.0)) #b10 3.0) #b01 (- 2.0)))
+ (define-fun v6_1 () (Array (_ BitVec 2) Real) (store (store ((as const (Array (_ BitVec 2) Real)) 0.0) #b10 6.0) #b01 (- 1.0)))
+ (define-fun v6_2 () (Array (_ BitVec 2) Real) (store (store ((as const (Array (_ BitVec 2) Real)) 0.0) #b10 5.0) #b00 (- 2.0)))
+ (define-fun v7_0 () (Array (_ BitVec 2) Bool) (store (store ((as const (Array (_ BitVec 2) Bool)) false) #b01 true) #b00 true))
+ (define-fun v7_1 () (Array (_ BitVec 2) Bool) (store (store ((as const (Array (_ BitVec 2) Bool)) false) #b01 true) #b11 true))
+ (define-fun
+   f0
+   ((x!0 (Array (_ BitVec 2) Real)) (x!1 (Array (_ BitVec 2) Bool)))
+   U
+   (ite
+    (and (= x!0 (store (store (store ((as const (Array (_ BitVec 2) Real)) 0.0) #b10 3.0) #b11 (- 1.0)) #b01 (- 2.0)))
+         (= x!1 (store (store ((as const (Array (_ BitVec 2) Bool)) false) #b01 true) #b11 true)))
+    (as @const_8 U)
+    (ite
+     (and (= x!0 (store (store ((as const (Array (_ BitVec 2) Real)) 0.0) #b10 6.0) #b01 (- 1.0)))
+          (= x!1 (store (store ((as const (Array (_ BitVec 2) Bool)) false) #b01 true) #b00 true)))
+     (as @const_8 U)
+     (as @const_47 U)))))
