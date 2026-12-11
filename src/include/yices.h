@@ -462,7 +462,7 @@ __YICES_DLLSPEC__ extern type_t yices_type_variable(uint32_t id);
  * if n == 0
  *   code = POS_INT_REQUIRED
  *   badval = n
-, * if n > TYPE_MACRO_MAX_ARITY
+ * if n > TYPE_MACRO_MAX_ARITY
  *   code = TOO_MANY_MACRO_PARAMS
  *   badval = n
  */
@@ -530,8 +530,23 @@ __YICES_DLLSPEC__ extern int32_t yices_get_macro_by_name(const char *name);
 __YICES_DLLSPEC__ extern void yices_remove_type_macro_name(const char *name);
 
 /*
- * Remove a macro with the given id
- * - id must be a valid macro index (non-negative)
+ * Remove a macro or constructor with the given id
+ * - the mapping from the macro's name to id is removed. If the name is
+ *   currently mapped to another macro, that mapping is not affected.
+ * - the cached instances of the macro (if it's a macro and not a constructor)
+ *   are also removed.
+ * - the id is not valid anymore and it is never reused by another macro or
+ *   constructor.
+ * - types that were built by instantiating the macro or constructor before
+ *   the deletion are not removed. They remain valid, and they are printed
+ *   using the name of the deleted macro or constructor. A deleted
+ *   macro or constructor can't be instantiated any more.
+ *
+ * Error report:
+ * if id is not a valid macro or constructor id (this includes ids of
+ * macros that have already been deleted)
+ *   code = INVALID_MACRO
+ *   badval = id
  */
 __YICES_DLLSPEC__ extern void yices_delete_type_macro(int32_t id);
 

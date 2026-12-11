@@ -3123,6 +3123,10 @@ EXPORTED type_t yices_function_type3(type_t tau1, type_t tau2, type_t tau3, type
  * Type variable with the given id
  */
 EXPORTED type_t yices_type_variable(uint32_t id) {
+  MT_PROTECT(type_t, __yices_globals.lock, _o_yices_type_variable(id));
+}
+
+type_t _o_yices_type_variable(uint32_t id) {
   return type_variable(__yices_globals.types, id);
 }
 
@@ -3133,6 +3137,10 @@ EXPORTED type_t yices_type_variable(uint32_t id) {
  * return -1 if there's an error or the macro id otherwise
  */
 EXPORTED int32_t yices_type_constructor(const char *name, uint32_t n) {
+  MT_PROTECT(int32_t, __yices_globals.lock, _o_yices_type_constructor(name, n));
+}
+
+int32_t _o_yices_type_constructor(const char *name, uint32_t n) {
   char *clone;
 
   if (! check_macro_arity(n)) {
@@ -3152,6 +3160,10 @@ EXPORTED int32_t yices_type_constructor(const char *name, uint32_t n) {
  * return -1 if there's an error or the macro id otherwise
  */
 EXPORTED int32_t yices_type_macro(const char *name, uint32_t n, type_t *vars, type_t body) {
+  MT_PROTECT(int32_t, __yices_globals.lock, _o_yices_type_macro(name, n, vars, body));
+}
+
+int32_t _o_yices_type_macro(const char *name, uint32_t n, type_t *vars, type_t body) {
   char *clone;
 
   if (! check_macro_arity(n) ||
@@ -3168,6 +3180,23 @@ EXPORTED int32_t yices_type_macro(const char *name, uint32_t n, type_t *vars, ty
 
 
 /*
+ * Get the descriptor of macro or constructor cid
+ * - if cid is not the id of a macro or constructor that has not been deleted,
+ *   store the error report and return NULL
+ */
+static type_macro_t *get_good_macro(type_table_t *tbl, int32_t cid) {
+  type_macro_t *macro;
+
+  macro = type_macro(tbl, cid);
+  if (macro == NULL) {
+    error_report_t *error = get_yices_error();
+    error->code = INVALID_MACRO;
+    error->badval = cid;
+  }
+  return macro;
+}
+
+/*
  * Instance of a macro or constructor
  * - cid = constructor or macro id
  * - n = number of arguments
@@ -3176,13 +3205,14 @@ EXPORTED int32_t yices_type_macro(const char *name, uint32_t n, type_t *vars, ty
  * return NULL_TYPE if there's an error
  */
 EXPORTED type_t yices_instance_type(int32_t cid, uint32_t n, type_t tau[]) {
+  MT_PROTECT(type_t, __yices_globals.lock, _o_yices_instance_type(cid, n, tau));
+}
+
+type_t _o_yices_instance_type(int32_t cid, uint32_t n, type_t tau[]) {
   type_macro_t *macro;
 
-  macro = type_macro(__yices_globals.types, cid);
+  macro = get_good_macro(__yices_globals.types, cid);
   if (macro == NULL) {
-    error_report_t *error = get_yices_error();
-    error->code = INVALID_MACRO;
-    error->badval = cid;
     return NULL_TYPE;
   }
 
@@ -3207,6 +3237,10 @@ EXPORTED type_t yices_instance_type(int32_t cid, uint32_t n, type_t tau[]) {
  * - return -1 if there's no macro or constructor with that name
  */
 EXPORTED int32_t yices_get_macro_by_name(const char *name) {
+  MT_PROTECT(int32_t, __yices_globals.lock, _o_yices_get_macro_by_name(name));
+}
+
+int32_t _o_yices_get_macro_by_name(const char *name) {
   return get_type_macro_by_name(__yices_globals.types, name);
 }
 
@@ -3216,15 +3250,26 @@ EXPORTED int32_t yices_get_macro_by_name(const char *name) {
  * - no change if no such mapping exists
  */
 EXPORTED void yices_remove_type_macro_name(const char *name) {
+  MT_PROTECT_VOID(__yices_globals.lock, _o_yices_remove_type_macro_name(name));
+}
+
+void _o_yices_remove_type_macro_name(const char *name) {
   remove_type_macro_name(__yices_globals.types, name);
 }
 
 /*
  * Remove a macro with the given id
- * - id must be a valid macro index (non-negative)
+ * - report an error INVALID_MACRO if id is not the id of a macro or
+ *   constructor that has not been deleted
  */
 EXPORTED void yices_delete_type_macro(int32_t id) {
-  delete_type_macro(__yices_globals.types, id);
+  MT_PROTECT_VOID(__yices_globals.lock, _o_yices_delete_type_macro(id));
+}
+
+void _o_yices_delete_type_macro(int32_t id) {
+  if (get_good_macro(__yices_globals.types, id) != NULL) {
+    delete_type_macro(__yices_globals.types, id);
+  }
 }
 
 
