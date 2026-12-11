@@ -324,6 +324,51 @@ void check_macro_survives_gc(void)
 
     yices_delete_type_macro(m);
     assert(!yices_error_code());
+
+    // A parameter that the body does not mention is referenced only by the macro: it must survive
+    // the garbage collection too (otherwise the instance below is built with a dead type variable)
+    type_t tv1 = yices_type_variable(1);
+    type_t vars[2] = { tv0, tv1 };
+    type_t int_tau = yices_int_type();
+    type_t body2 = yices_function_type1(tv0, int_tau);
+    int32_t m2 = yices_type_macro("gc_ignores_second", 2, vars, body2);
+    assert(m2 >= 0 && !yices_error_code());
+
+    yices_garbage_collect(NULL, 0, NULL, 0, 0);
+
+    type_t args[2] = { int_tau, bool_tau };
+    inst = yices_instance_type(m2, 2, args);
+    assert(inst != NULL_TYPE && !yices_error_code());
+    assert(inst == yices_function_type1(int_tau, int_tau));
+
+    yices_delete_type_macro(m2);
+    assert(!yices_error_code());
+}
+
+/*
+ * Removing the name of a constructor must not free the name that its instances are printed with
+ * (this is what a pop does in the SMT2 front end). Without the fix, the name is read after it is freed.
+ * With the macOS allocator the freed name is overwritten, so the strcmp below fails even without MallocScribble;
+ * where freed memory keeps its content, only a scribbling malloc or a sanitizer build (make MODE=sanitize)
+ * shows the bug.
+ */
+void check_removed_name_is_printed(void)
+{
+    type_t bool_tau = yices_bool_type();
+    int32_t c = yices_type_constructor("dangling_c", 1);
+    assert(c >= 0 && !yices_error_code());
+    type_t inst = yices_instance_type(c, 1, &bool_tau);
+    assert(inst != NULL_TYPE && !yices_error_code());
+
+    yices_remove_type_macro_name("dangling_c");
+    assert(yices_get_macro_by_name("dangling_c") == -1);
+
+    char *s = yices_type_to_string(inst, 80, 1, 0);
+    assert(s != NULL && strcmp(s, "(dangling_c bool)") == 0);
+    yices_free_string(s);
+
+    yices_delete_type_macro(c);
+    assert(!yices_error_code());
 }
 
 int main(void) {
@@ -338,6 +383,7 @@ int main(void) {
     check_delete_constructor_with_instances();
     check_delete_shadowed_name();
     check_macro_survives_gc();
+    check_removed_name_is_printed();
 
     yices_exit();
     return 0;

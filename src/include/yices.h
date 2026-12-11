@@ -533,14 +533,19 @@ __YICES_DLLSPEC__ extern void yices_remove_type_macro_name(const char *name);
  * Remove a macro or constructor with the given id
  * - the mapping from the macro's name to id is removed. If the name is
  *   currently mapped to another macro, that mapping is not affected.
- * - the cached instances of the macro (if it's a macro and not a constructor)
- *   are also removed.
+ * - the cache of instances of the macro (if it's a macro and not a constructor)
+ *   is also discarded. This is only the cache: the types themselves are not
+ *   removed (see below).
  * - the id is not valid anymore and it is never reused by another macro or
  *   constructor.
  * - types that were built by instantiating the macro or constructor before
  *   the deletion are not removed. They remain valid, and they are printed
- *   using the name of the deleted macro or constructor. A deleted
- *   macro or constructor can't be instantiated any more.
+ *   using the name of the deleted macro or constructor.
+ * - yices_instance_type reports an error if it is given the id of a deleted
+ *   macro or constructor. This does not change the macros that were defined
+ *   before: if the body of another macro contains an instance of a deleted
+ *   constructor, instantiating that other macro still builds instances of the
+ *   deleted constructor.
  *
  * Error report:
  * if id is not a valid macro or constructor id (this includes ids of
@@ -5341,7 +5346,9 @@ __YICES_DLLSPEC__ extern int32_t yices_model_get_zero_mod_function(model_t *mdl,
  * the value of a term is not found by a simple lookup in the model and is
  * computed instead: for example, in yices_get_value, yices_get_<type>_value, or
  * yices_formula_true_in_model, when the term is not an uninterpreted term
- * that has an explicit value in the model.
+ * that has an explicit value in the model. N.B. yices_formulas_true_in_model
+ * (the function for an array of formulas) always evaluates the formulas, even
+ * if they are uninterpreted Boolean terms that have an explicit value.
  * After this, the setters below fail with MDL_DUPLICATE_VAR. These functions
  * must therefore be called before any such evaluation.
  *
