@@ -5330,6 +5330,21 @@ __YICES_DLLSPEC__ extern int32_t yices_model_get_zero_mod_function(model_t *mdl,
  *
  * Returns 0 on success, -1 on error (sets error code).
  *
+ * Error reports:
+ * if the interpretation is already explicitly set
+ *   code = MDL_DUPLICATE_VAR
+ * if fun is not a function (or update) value of the expected type
+ *   code = TYPE_MISMATCH
+ *
+ * Warning: evaluating a term in the model makes the default interpretation
+ * (the constant-zero functions) explicit in the model. This happens whenever
+ * the value of a term is not found by a simple lookup in the model and is
+ * computed instead: for example, in yices_get_value, yices_get_<type>_value, or
+ * yices_formula_true_in_model, when the term is not an uninterpreted term
+ * that has an explicit value in the model.
+ * After this, the setters below fail with MDL_DUPLICATE_VAR. These functions
+ * must therefore be called before any such evaluation.
+ *
  * Since 2.8.0
  */
 __YICES_DLLSPEC__ extern int32_t yices_model_set_zero_rdiv_function(model_t *mdl, const yval_t *fun);
