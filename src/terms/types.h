@@ -175,6 +175,7 @@ typedef struct {
 typedef struct type_macro_s {
   char *name;
   uint32_t arity;
+  bool deleted;   // true if delete_type_macro was called: the descriptor is kept (see there)
   type_t body;
   type_t vars[0]; // real size = arity unless body = NULL_TYPE
 } type_macro_t;
@@ -185,10 +186,8 @@ typedef struct type_macro_s {
  * The type of an element in the macro table.
  */
 typedef struct type_mtbl_elem_s {
-  union {
-    indexed_table_elem_t elem;
-    type_macro_t *data;
-  };
+  indexed_table_elem_t elem;  // must be first (unused: ids are never recycled, see delete_type_macro)
+  type_macro_t *data;         // descriptor (kept after the macro is deleted)
 } type_mtbl_elem_t;
 
 /*
@@ -671,9 +670,18 @@ extern void remove_type_macro_name(type_table_t *table, const char *name);
 
 /*
  * Remove macro of the given id
- * - id must be a valid macro index
- * - the macro name is deleted (from the symbol table)
- * - all instances of this macro are also deleted.
+ * - id must be a valid macro index (cf. type_macro)
+ * - the mapping from the macro name to id is deleted from the symbol
+ *   table. If the name is currently mapped to another macro, then that
+ *   mapping is not affected.
+ * - the cached instances of the macro are deleted (these are the instances
+ *   of a macro that is not a type constructor).
+ * - the id is not valid after this call and it is never reused. This
+ *   matters because the type table is not modified: instance types built
+ *   from this macro (and from its instances) stay in the table, and they
+ *   are identified by the macro id. The descriptor is kept (it holds the
+ *   name and arity that are needed to print these types) until the table
+ *   is reset or deleted.
  */
 extern void delete_type_macro(type_table_t *table, int32_t id);
 
@@ -709,10 +717,20 @@ static inline uint32_t type_macro_nelems(type_mtbl_t *table) {
 }
 
 /*
- * Check that id is good
+ * Check that id has been allocated: it refers to a macro that has been
+ * created, but this macro may have been deleted.
+ */
+static inline bool allocated_type_macro(type_mtbl_t *table, int32_t id) {
+  return 0 <= id && id < type_macro_nelems(table) &&
+    type_macro_unchecked(table, id) != NULL;
+}
+
+/*
+ * Check that id is good: i.e., it refers to a macro that has been
+ * created and not deleted.
  */
 static inline bool good_type_macro(type_mtbl_t *table, int32_t id) {
-  return 0 <= id && id < type_macro_nelems(table);
+  return allocated_type_macro(table, id) && !type_macro_unchecked(table, id)->deleted;
 }
 
 static inline type_macro_t *type_macro_def(type_mtbl_t *table, int32_t id) {
@@ -722,13 +740,18 @@ static inline type_macro_t *type_macro_def(type_mtbl_t *table, int32_t id) {
 
 /*
  * Arity and name of macro
+ * - id must be allocated but the macro may have been deleted: instance
+ *   types of a deleted macro still need the name and arity (for printing,
+ *   or when a substitution is applied to an instance).
  */
 static inline char *type_macro_name(type_mtbl_t *table, int32_t id) {
-  return type_macro_def(table, id)->name;
+  assert(allocated_type_macro(table, id));
+  return type_macro_unchecked(table, id)->name;
 }
 
 static inline uint32_t type_macro_arity(type_mtbl_t *table, int32_t id) {
-  return type_macro_def(table, id)->arity;
+  assert(allocated_type_macro(table, id));
+  return type_macro_unchecked(table, id)->arity;
 }
 
 

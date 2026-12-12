@@ -462,7 +462,7 @@ __YICES_DLLSPEC__ extern type_t yices_type_variable(uint32_t id);
  * if n == 0
  *   code = POS_INT_REQUIRED
  *   badval = n
-, * if n > TYPE_MACRO_MAX_ARITY
+ * if n > TYPE_MACRO_MAX_ARITY
  *   code = TOO_MANY_MACRO_PARAMS
  *   badval = n
  */
@@ -530,8 +530,28 @@ __YICES_DLLSPEC__ extern int32_t yices_get_macro_by_name(const char *name);
 __YICES_DLLSPEC__ extern void yices_remove_type_macro_name(const char *name);
 
 /*
- * Remove a macro with the given id
- * - id must be a valid macro index (non-negative)
+ * Remove a macro or constructor with the given id
+ * - the mapping from the macro's name to id is removed. If the name is
+ *   currently mapped to another macro, that mapping is not affected.
+ * - the cache of instances of the macro (if it's a macro and not a constructor)
+ *   is also discarded. This is only the cache: the types themselves are not
+ *   removed (see below).
+ * - the id is not valid anymore and it is never reused by another macro or
+ *   constructor.
+ * - types that were built by instantiating the macro or constructor before
+ *   the deletion are not removed. They remain valid, and they are printed
+ *   using the name of the deleted macro or constructor.
+ * - yices_instance_type reports an error if it is given the id of a deleted
+ *   macro or constructor. This does not change the macros that were defined
+ *   before: if the body of another macro contains an instance of a deleted
+ *   constructor, instantiating that other macro still builds instances of the
+ *   deleted constructor.
+ *
+ * Error report:
+ * if id is not a valid macro or constructor id (this includes ids of
+ * macros that have already been deleted)
+ *   code = INVALID_MACRO
+ *   badval = id
  */
 __YICES_DLLSPEC__ extern void yices_delete_type_macro(int32_t id);
 
@@ -5314,6 +5334,23 @@ __YICES_DLLSPEC__ extern int32_t yices_model_get_zero_mod_function(model_t *mdl,
  * - the corresponding interpretation must not already be explicitly set
  *
  * Returns 0 on success, -1 on error (sets error code).
+ *
+ * Error reports:
+ * if the interpretation is already explicitly set
+ *   code = MDL_DUPLICATE_VAR
+ * if fun is not a function (or update) value of the expected type
+ *   code = TYPE_MISMATCH
+ *
+ * Warning: evaluating a term in the model makes the default interpretation
+ * (the constant-zero functions) explicit in the model. This happens whenever
+ * the value of a term is not found by a simple lookup in the model and is
+ * computed instead: for example, in yices_get_value, yices_get_<type>_value, or
+ * yices_formula_true_in_model, when the term is not an uninterpreted term
+ * that has an explicit value in the model. N.B. yices_formulas_true_in_model
+ * (the function for an array of formulas) always evaluates the formulas, even
+ * if they are uninterpreted Boolean terms that have an explicit value.
+ * After this, the setters below fail with MDL_DUPLICATE_VAR. These functions
+ * must therefore be called before any such evaluation.
  *
  * Since 2.8.0
  */

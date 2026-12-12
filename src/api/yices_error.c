@@ -539,6 +539,10 @@ int32_t print_error(FILE *f) {
     code = fprintf(f, "can't build an implicant: input formula is false in the model\n");
     break;
 
+  case EVAL_NOT_SUPPORTED:
+    code = fprintf(f, "eval error: operation requires MCSAT support, which is not available in this build\n");
+    break;
+
   case MDL_UNINT_REQUIRED:
     code = fprintf(f, "argument is not an uninterpreted term\n");
     break;
@@ -569,6 +573,10 @@ int32_t print_error(FILE *f) {
 
   case YVAL_OVERFLOW:
     code = fprintf(f, "yval overflow: rational does not fit the expected type\n");
+    break;
+
+  case YVAL_NOT_SUPPORTED:
+    code = fprintf(f, "yval error: operation requires MCSAT support, which is not available in this build\n");
     break;
 
   case MDL_GEN_TYPE_NOT_SUPPORTED:
@@ -1080,6 +1088,10 @@ char *error_string(void) {
     nchar = snprintf(buffer, BUFFER_SIZE, "can't build an implicant: input formula is false in the model");
     break;
 
+  case EVAL_NOT_SUPPORTED:
+    nchar = snprintf(buffer, BUFFER_SIZE, "eval error: operation requires MCSAT support, which is not available in this build");
+    break;
+
   case MDL_UNINT_REQUIRED:
     nchar = snprintf(buffer, BUFFER_SIZE, "argument is not an uninterpreted term");
     break;
@@ -1110,6 +1122,10 @@ char *error_string(void) {
 
   case YVAL_OVERFLOW:
     nchar = snprintf(buffer, BUFFER_SIZE, "yval overflow: rational does not fit the expected type");
+    break;
+
+  case YVAL_NOT_SUPPORTED:
+    nchar = snprintf(buffer, BUFFER_SIZE, "yval error: operation requires MCSAT support, which is not available in this build");
     break;
 
   case MDL_GEN_TYPE_NOT_SUPPORTED:
