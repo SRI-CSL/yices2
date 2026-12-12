@@ -1,0 +1,3 @@
+unsat
+MARK1
+(p (not q))

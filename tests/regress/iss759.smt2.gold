@@ -1,0 +1,6 @@
+unsat
+"MARK1"
+(p (not q))
+unsat
+(:name "Yices")
+(p (not q))
