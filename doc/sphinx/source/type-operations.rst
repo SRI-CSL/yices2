@@ -526,11 +526,27 @@ The following functions are available for working with type macros:
 
 .. c:function:: void yices_delete_type_macro(int32_t id)
 
-   Removes a macro with the given id.
+   Removes a macro or constructor with the given id.
 
    **Parameter**
 
-   - *id* must be a valid macro index (non-negative)
+   - *id* must be the id of a macro or constructor that has not already been deleted
+
+   The mapping from the name of the macro to *id* is removed (if that name is mapped to another
+   macro, this mapping is not affected) and the cache of its instances is discarded. The id is not
+   valid anymore and it is never reused by another macro or constructor.
+
+   The types that were built from the macro or constructor before the deletion are not removed.
+   They remain valid and they are printed with the name of the deleted macro or constructor.
+   A deleted macro or constructor can't be instantiated with :c:func:`yices_instance_type`.
+
+   **Error report**
+
+   - If *id* is not a valid id, including the id of a macro that was already deleted:
+
+     -- error code: :c:enum:`INVALID_MACRO`
+
+     -- badval := *id*
 
 .. c:macro:: TYPE_MACRO_MAX_ARITY
 
