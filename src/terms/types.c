@@ -43,8 +43,10 @@ static type_macro_t *new_descriptor(char *name, uint32_t n, const type_t *vars, 
 
   assert(n <= TYPE_MACRO_MAX_ARITY);
   tmp = (type_macro_t *) safe_malloc(sizeof(type_macro_t) + n * sizeof(type_t));
-  tmp->name = name; // We don't need to increment the ref counter here.
+  tmp->name = name;
+  string_incref(name); // the descriptor owns a reference, released by delete_descriptor
   tmp->arity = n;
+  tmp->deleted = false;
   tmp->body = body;
   for (i=0; i<n; i++) {
     tmp->vars[i] = vars[i];
@@ -62,8 +64,10 @@ static type_macro_t *new_constructor(char *name, uint32_t n) {
   type_macro_t *tmp;
 
   tmp  = (type_macro_t *) safe_malloc(sizeof(type_macro_t));
-  tmp->name = name; // no ref count increment required
+  tmp->name = name;
+  string_incref(name); // the descriptor owns a reference, released by delete_descriptor
   tmp->arity = n;
+  tmp->deleted = false;
   tmp->body = NULL_TYPE;
 
   return tmp;
@@ -72,8 +76,10 @@ static type_macro_t *new_constructor(char *name, uint32_t n) {
 
 /*
  * Delete a descriptor
+ * - release the reference to the name that the descriptor owns
  */
 static inline void delete_descriptor(type_macro_t *d) {
+  string_decref(d->name);
   safe_free(d);
 }
 
@@ -100,19 +106,8 @@ static void init_type_mtbl(type_mtbl_t *table, uint32_t n) {
   stbl_set_finalizer(&table->stbl, macro_name_finalizer);
 }
 
-static void type_mtbl_clear_elem(indexed_table_elem_t *elem,
-				 index_t i,
-				 void *data) {
-  ((type_mtbl_elem_t *) elem)->data = NULL;
-}
-
 static void type_mtbl_delete_macros(type_mtbl_t *table) {
-  /* Clear elements used for the free list. */
-  indexed_table_for_each_free_elem(&table->macros,
-				   type_mtbl_clear_elem,
-				   /*data=*/NULL);
-
-  /* Remove all of the macros. */
+  /* Remove all of the macros, including the descriptors of deleted macros. */
   uint32_t i;
   for (i=0; i<type_macro_nelems(table); i++) {
     type_macro_t *m = type_macro_unchecked(table, i);
@@ -159,12 +154,19 @@ static inline int32_t allocate_macro_id(type_mtbl_t *table,
 
 
 /*
- * Delete descriptor id and add it to the free list
+ * Mark macro id as deleted
  * - this must be the index of a live descriptor
+ * - the descriptor is kept and the id is NOT added to the free list.
+ *   Instance types (INSTANCE_TYPE) refer to the macro by its id, and
+ *   they are not removed from the type table when the macro is deleted.
+ *   If the id was recycled, a new macro could be confused with the deleted
+ *   one, and the instance types of the deleted macro would be printed
+ *   using the name of the new macro. The descriptor must also stay
+ *   because the name and arity are needed to print or to substitute in
+ *   these types.
  */
-static void free_macro_id(type_mtbl_t *table, int32_t id) {
-  delete_descriptor(type_macro_def(table, id));
-  indexed_table_free(&table->macros, id);
+static void retire_macro_id(type_mtbl_t *table, int32_t id) {
+  type_macro_def(table, id)->deleted = true;
 }
 
 
@@ -2666,9 +2668,13 @@ static bool keep_cached_tuple_alive(void *aux, tuple_hmap_rec_t *r) {
 
 /*
  * Remove macro of the given id
- * - id must be a valid macro index
- * - the macro name is deleted (from the symbol table)
- * - all instances of this macro are also deleted.
+ * - id must be a valid macro index (cf. type_macro)
+ * - the mapping from the macro name to id is deleted from the symbol
+ *   table. If the name is currently mapped to another macro, then that
+ *   mapping is not affected.
+ * - all cached instances of this macro are also deleted.
+ * - the id is retired: it is never reused and the descriptor is kept
+ *   until the table is reset or deleted (cf. retire_macro_id).
  */
 void delete_type_macro(type_table_t *table, int32_t id) {
   type_mtbl_t *mtbl;
@@ -2679,9 +2685,9 @@ void delete_type_macro(type_table_t *table, int32_t id) {
   assert(mtbl != NULL);
 
   macro = type_macro_def(mtbl, id);
-  stbl_remove(&mtbl->stbl, macro->name);
+  stbl_delete_mapping(&mtbl->stbl, macro->name, id);
   tuple_hmap_gc(&mtbl->cache, &id, keep_cached_tuple_alive);
-  free_macro_id(mtbl, id);
+  retire_macro_id(mtbl, id);
 }
 
 
@@ -2947,6 +2953,35 @@ static bool keep_in_tuple_cache(void *aux, tuple_hmap_rec_t *r) {
 
 
 /*
+ * Mark the types that occur in macro definitions:
+ * - for a macro (define-sort name (x1 ... xn) body), the body and the
+ *   parameters x1 ... xn must be preserved as long as the macro exists.
+ * - a type constructor has no body and no parameters.
+ * - a deleted macro is never used again, its body and parameters are not marked
+ *   (the descriptor is still there but it must not be accessed).
+ */
+static void mark_macro_types(type_table_t *table) {
+  type_mtbl_t *mtbl;
+  type_macro_t *d;
+  uint32_t i, j, n;
+
+  mtbl = table->macro_tbl;
+  if (mtbl != NULL) {
+    n = type_macro_nelems(mtbl);
+    for (i=0; i<n; i++) {
+      d = type_macro_unchecked(mtbl, i);
+      if (d != NULL && !d->deleted && d->body != NULL_TYPE) {
+        type_table_set_gc_mark(table, d->body);
+        for (j=0; j<d->arity; j++) {
+          type_table_set_gc_mark(table, d->vars[j]);
+        }
+      }
+    }
+  }
+}
+
+
+/*
  * Call the garbage collector:
  * - delete every type not reachable from a root
  * - if keep_named is true, all named types (reachable from the symbol table)
@@ -2967,6 +3002,9 @@ void type_table_gc(type_table_t *table, bool keep_named)  {
   type_table_set_gc_mark(table, bool_id);
   type_table_set_gc_mark(table, int_id);
   type_table_set_gc_mark(table, real_id);
+
+  // mark the types used in macro definitions
+  mark_macro_types(table);
 
   // propagate the marks
   mark_live_types(table);

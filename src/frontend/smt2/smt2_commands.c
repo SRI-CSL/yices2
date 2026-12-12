@@ -422,10 +422,10 @@ static void smt2_pop_type_names(smt2_name_stack_t *s, uint32_t ptr) {
  * Remove names on top of the stack and remove them from the macro name table
  * - ptr = new top: names[0 ... ptr - 1] are kept
  *
- * NOTE: we can't delete the type_macro. We just remove the mapping
- * name -> macro id. If we remove type_constructor, then we'll delete
- * all instances of that constructor from the type table, but that's
- * not safe unless we remove all terms that have such a type.
+ * NOTE: only the mapping name -> macro id is removed. The macro itself
+ * is not deleted: it stays in the macro table until the type table is
+ * reset. As a result, the GC keeps the body and the parameters of a
+ * popped define-sort macro.
  */
 static void smt2_pop_macro_names(smt2_name_stack_t *s, uint32_t ptr) {
   char *name;

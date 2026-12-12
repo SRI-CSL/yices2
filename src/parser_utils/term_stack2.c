@@ -368,7 +368,7 @@ void tstack_push_free_termname(tstack_t *stack, char *s, uint32_t n, loc_t *loc)
 }
 
 void tstack_push_free_macroname(tstack_t *stack, char *s, uint32_t n, loc_t *loc) {
-  if (yices_get_macro_by_name(s) >= 0) {
+  if (_o_yices_get_macro_by_name(s) >= 0) {
     push_exception(stack, loc, s, TSTACK_MACRO_REDEF);
   }
   tstack_push_str(stack, TAG_SYMBOL, s, n, loc);
@@ -379,7 +379,7 @@ void tstack_push_free_macroname(tstack_t *stack, char *s, uint32_t n, loc_t *loc
  * used either as a type or as a macro name
  */
 void tstack_push_free_type_or_macro_name(tstack_t *stack, char *s, uint32_t n, loc_t *loc) {
-  if (_o_yices_get_type_by_name(s) != NULL_TYPE || yices_get_macro_by_name(s) >= 0) {
+  if (_o_yices_get_type_by_name(s) != NULL_TYPE || _o_yices_get_macro_by_name(s) >= 0) {
     push_exception(stack, loc, s, TSTACK_TYPENAME_REDEF);
   }
   tstack_push_str(stack, TAG_SYMBOL, s, n, loc);
@@ -557,7 +557,7 @@ void tstack_push_macro_by_name(tstack_t *stack, char *s, loc_t *loc) {
   stack_elem_t *e;
   int32_t id;
 
-  id = yices_get_macro_by_name(s);
+  id = _o_yices_get_macro_by_name(s);
   if (id < 0) push_exception(stack, loc, s, TSTACK_UNDEF_MACRO);
 
   e = tstack_get_topelem(stack);
@@ -3236,11 +3236,11 @@ static void eval_declare_type_var(tstack_t *stack, stack_elem_t *f, uint32_t n) 
   char *name;
 
   name = f[0].val.string;
-  tau = yices_type_variable(stack->tvar_id);
+  tau = _o_yices_type_variable(stack->tvar_id);
   assert(tau != NULL_TYPE);
   stack->tvar_id ++;
 
-  yices_set_type_name(tau, name);
+  _o_yices_set_type_name(tau, name);
   tstack_pop_frame(stack);
   set_type_binding_result(stack, tau, name);
 }
@@ -3432,7 +3432,7 @@ static void eval_mk_app_type(tstack_t *stack, stack_elem_t *f, uint32_t n) {
   for (i=0; i<n; i++) {
     tau[i] = f[i].val.type;
   }
-  sigma = yices_instance_type(id, n, tau);
+  sigma = _o_yices_instance_type(id, n, tau);
   check_type(stack, sigma);
 
   tstack_pop_frame(stack);
