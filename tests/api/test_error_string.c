@@ -196,5 +196,6 @@ int main(void) {
   }
   yices_exit();
 
-  return errors > 0;
+  // run_test.sh reads exit code 1 as "skipped": use 2 for a failure
+  return errors > 0 ? 2 : 0;
 }
