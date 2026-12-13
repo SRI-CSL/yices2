@@ -697,20 +697,22 @@ solvers.
 
 \subsection*{CaDiCaL}
 
+Yices requires CaDiCaL 3.1.0 or later. The Yices configure script checks
+this and stops if the CaDiCaL library is older.
 Here are the steps for downloading and installing CaDiCaL:
 \begin{enumerate}
-\item Clone the CaDiCaL repository:
+\item Clone the CaDiCaL repository at tag \texttt{rel-3.1.0}:
 \begin{small}
 \begin{lstlisting}[language=sh]
-  git clone https://github.com/arminbiere/cadical
+  git clone --branch rel-3.1.0 https://github.com/arminbiere/cadical
 \end{lstlisting}
 \end{small}
-\item Run the CaDiCaL configure script with option \texttt{-fPIC}. If
-  you're using \texttt{bash}, the following should work:
+\item Run the CaDiCaL configure script with option \texttt{-fPIC} for both the C and
+  the C++ files. If you're using \texttt{bash}, the following should work:
 \begin{small}
 \begin{lstlisting}[language=sh,deletekeywords={cd}]
   cd cadical
-  CXXFLAGS=-fPIC ./configure
+  CFLAGS=-fPIC CXXFLAGS=-fPIC ./configure
 \end{lstlisting}
 \end{small}
 \item Build the code and (optionally) run the tests

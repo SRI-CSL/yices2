@@ -357,10 +357,8 @@ static void cadical_set_verbosity(void *solver, uint32_t level) {
   // verbosity 1 --> normal cadical output (quiet = false)
   // verbosity 2 --> cadical verbosity 1
   // verbosity 3 --> cadical verbosity 2
-  //
-  // With cadical 1.2.0:
-  // - we must set option 'report' to true otherwise
-  //   nothing is printed at verbosity level < 2
+  // We must also set option 'report' to true otherwise
+  // nothing is printed at verbosity level < 2
   // 
   if (level == 0) {
     ccadical_set_option(s->cadical, "quiet", 1);
@@ -426,7 +424,8 @@ static void cadical_as_delegate(delegate_t *d, uint32_t nvars) {
    * TODO: Revisit this performance tradeoff. With the explicit
    * bvar_to_dimacs map, CaDiCaL's internal extension variables should not
    * conflict with Yices variables, so factor does not have to be disabled
-   * for variable-mapping correctness.
+   * for variable-mapping correctness. CaDiCaL 3.1.0 disables factor by
+   * default.
    */
   ccadical_set_option(s->cadical, "factor", 0);
   // end of fine tuning
