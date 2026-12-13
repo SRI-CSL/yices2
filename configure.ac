@@ -1087,7 +1087,7 @@ if test $HAVE_CADICAL_DELEGATE = yes ; then
                        [[size_t n; return ccadical_options(0, &n) != 0;]])],
       [AC_MSG_RESULT(yes)],
       [AC_MSG_RESULT(no)
-       AC_MSG_ERROR([*** CaDiCaL 3.1.0 or later is required: a program that calls ccadical_options does not link. Set CPPFLAGS, LDFLAGS and LIBS to find ccadical.h and libcadical of CaDiCaL 3.1.0 or later. LIBS must also name the C++ runtime (-lstdc++ or -lc++) ***])])
+       AC_MSG_ERROR([*** CaDiCaL 3.1.0 or later is required: a program that calls ccadical_options does not compile and link. See config.log for the compiler output. Set CPPFLAGS, LDFLAGS and LIBS to find ccadical.h and libcadical of CaDiCaL 3.1.0 or later. LIBS must also name the C++ runtime (-lstdc++ or -lc++) ***])])
    CPPFLAGS="$cadical_save_CPPFLAGS"
 fi
 

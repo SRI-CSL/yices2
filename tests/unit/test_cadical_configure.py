@@ -10,13 +10,14 @@ compiler (default cc).
 """
 import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[2]
-CC = os.environ.get("CC", "cc")
+CC = shlex.split(os.environ.get("CC", "cc"))
 
 HEADER = """\
 #include <stddef.h>
@@ -36,7 +37,7 @@ OLD_SRC = "const char *ccadical_signature(void) { return \"3.0.1\"; }\n"
 def build_archive(directory, source):
     directory.mkdir(parents=True)
     (directory / "lib.c").write_text(source)
-    subprocess.run([CC, "-c", "lib.c", "-o", "lib.o"], cwd=directory, check=True)
+    subprocess.run([*CC, "-c", "lib.c", "-o", "lib.o"], cwd=directory, check=True)
     subprocess.run(["ar", "rcs", "libcadical.a", "lib.o"], cwd=directory, check=True)
 
 
