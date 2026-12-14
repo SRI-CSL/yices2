@@ -259,6 +259,16 @@ void ff_plugin_set_lp_data(ff_plugin_t *ff, term_t t) {
     ff->lp_data = lp_data_new(order, ff->ctx);
     ff->constraint_db = poly_constraint_db_new(ff->lp_data);
     ff->feasible_set_db = ff_feasible_set_db_new(ff);
+
+    // Open the scopes that the context pushed before the first finite-field term
+    uint32_t open_scopes = 0;
+    if (ff->scope.push_size > 0) {
+      open_scopes = ff->scope.trace.size / ff->scope.push_size;
+    }
+    for (uint32_t i = 0; i < open_scopes; i++) {
+      lp_data_variable_order_push(ff->lp_data);
+      ff_feasible_set_db_push(ff->feasible_set_db);
+    }
   }
   mpz_clear(order);
 
@@ -937,31 +947,30 @@ static
 void ff_plugin_push(plugin_t* plugin) {
   ff_plugin_t* ff = (ff_plugin_t*) plugin;
 
-  if (ff->lp_data == NULL) {
-    return;
-  }
-
-  assert(ff->lp_data && ff->constraint_db && ff->feasible_set_db);
-
+  /*
+   * While an MCSAT context has no finite-field term, when the context
+   * pushes a scope, the FF plugin shall record that scope.
+   */
   scope_holder_push(&ff->scope,
                     &ff->trail_i,
                     &ff->processed_variables_size,
                     NULL);
 
-  lp_data_variable_order_push(ff->lp_data);
-  ff_feasible_set_db_push(ff->feasible_set_db);
+  if (ff->lp_data != NULL) {
+    assert(ff->constraint_db && ff->feasible_set_db);
+    lp_data_variable_order_push(ff->lp_data);
+    ff_feasible_set_db_push(ff->feasible_set_db);
+  }
 }
 
 static
 void ff_plugin_pop(plugin_t* plugin) {
   ff_plugin_t* ff = (ff_plugin_t*) plugin;
 
-  if (ff->lp_data == NULL) {
-    return;
-  }
-
-  assert(ff->lp_data && ff->constraint_db && ff->feasible_set_db);
-
+  /*
+   * When an MCSAT context pops a scope, the FF plugin shall remove the
+   * finite-field variables and constraints that it added in that scope.
+   */
   // Pop the scoped variables
   scope_holder_pop(&ff->scope,
                    &ff->trail_i,
@@ -969,7 +978,9 @@ void ff_plugin_pop(plugin_t* plugin) {
                    NULL);
 
   // Pop the variable order and the lp model
-  lp_data_variable_order_pop(ff->lp_data);
+  if (ff->lp_data != NULL) {
+    lp_data_variable_order_pop(ff->lp_data);
+  }
 
   // Undo the processed variables
   while (ff->processed_variables.size > ff->processed_variables_size) {
@@ -988,9 +999,10 @@ void ff_plugin_pop(plugin_t* plugin) {
     remove_iterator_destruct(&it);
   }
 
-  ff_feasible_set_db_pop(ff->feasible_set_db);
-
-  assert(ff_plugin_check_assignment(ff));
+  if (ff->lp_data != NULL) {
+    ff_feasible_set_db_pop(ff->feasible_set_db);
+    assert(ff_plugin_check_assignment(ff));
+  }
 }
 
 static
