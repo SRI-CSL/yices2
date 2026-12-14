@@ -6928,8 +6928,11 @@ void smt2_pop(uint32_t n) {
         check_stack(g);
 
         // call the garbage collector
+        // While `:yices-mcsat-var-order` holds a term, when a `pop` command
+        // removes the declaration of that term, `yices_smt2` shall keep that
+        // term in `:yices-mcsat-var-order`.
         if (g->term_names.deletions > 1000) {
-          yices_garbage_collect(NULL, 0, NULL, 0, true);
+          yices_garbage_collect(g->var_order.data, g->var_order.size, NULL, 0, true);
           g->term_names.deletions = 0;
         }
 
