@@ -3335,7 +3335,14 @@ static occ_t internalize_to_eterm(context_t *ctx, term_t t) {
           } else {
             // If root is already mapped, it must map to the same egraph
             // occurrence we are about to return for the unit-type rep.
-            assert(intern_tbl_map_of_root(&ctx->intern, root) == occ2code(u));  // LCOV_EXCL_LINE - consistency check, unreachable on well-formed inputs
+            // A root that is not free can be unmapped: a composite term
+            // such as (mk-tuple k) that is not in the table.
+            // When yices checks (= t1 t2) for two different terms t1 and t2
+            // of one unit tuple type, yices shall print sat.
+            // When yices checks (/= t1 t2) for two different terms t1 and t2
+            // of one unit tuple type, yices shall print unsat.
+            assert(! intern_tbl_root_is_mapped(&ctx->intern, root) ||
+                   intern_tbl_map_of_root(&ctx->intern, root) == occ2code(u));  // LCOV_EXCL_LINE - consistency check
           }
         }
         return u ^ polarity;
@@ -3526,8 +3533,14 @@ static occ_t internalize_to_eterm(context_t *ctx, term_t t) {
     } else {
       // If root was mapped during the recursive internalization of r (e.g.,
       // because root was reached as a sub-term), the mapping must agree
-      // with the occurrence we are about to return.
-      assert(intern_tbl_map_of_root(&ctx->intern, root) == occ2code(u));  // LCOV_EXCL_LINE - consistency check, unreachable on well-formed inputs
+      // with the occurrence we are about to return. A root that is not
+      // free can also be unmapped.
+      // When yices checks (= t1 t2) for two different terms t1 and t2
+      // of one unit tuple type, yices shall print sat.
+      // When yices checks (/= t1 t2) for two different terms t1 and t2
+      // of one unit tuple type, yices shall print unsat.
+      assert(! intern_tbl_root_is_mapped(&ctx->intern, root) ||
+             intern_tbl_map_of_root(&ctx->intern, root) == occ2code(u));  // LCOV_EXCL_LINE - consistency check
     }
   }
 
