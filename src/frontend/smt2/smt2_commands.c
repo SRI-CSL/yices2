@@ -2832,9 +2832,17 @@ static smt_status_t check_sat_with_assumptions(smt2_globals_t *g, const param_t 
    * check-with-model. This avoids the labels of the term-assumption path.
    *
    * We keep the term-assumption path for non-literals (e.g., named formulas)
-   * and when unsat assumptions are requested (core extraction needed).
+   * and when unsat assumptions or an unsat core are requested. MCSAT computes
+   * a core only with check-with-model: the term-assumption path labels each
+   * assumption and takes the core from the labels in the model interpolant.
+   * This shortcut has no labels, so it does not build a core.
+   *
+   * While the context of `yices_smt2` uses MCSAT, `:produce-unsat-cores` is true,
+   * and the last `check-sat` returned unsat, when `yices_smt2` receives
+   * `get-unsat-core`, `yices_smt2` shall print a list of named assertions that is
+   * unsatisfiable together with the unnamed assertions.
    */
-  if (g->ctx->mcsat != NULL && !g->produce_unsat_assumptions) {
+  if (g->ctx->mcsat != NULL && !g->produce_unsat_assumptions && !g->produce_unsat_cores) {
     init_ivector(&vars, a->assumptions.size);
     init_ivector(&values, a->assumptions.size);
     literals_only = true;
