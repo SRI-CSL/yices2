@@ -195,16 +195,17 @@ You can also compile Yices with any of these SAT solvers.
 Install CaDiCaL
 ...............
 
-CaDiCaL must be built with option ``-fPIC`` to work with Yices.  It's
-also a good idea to install CaDiCaL in a standard location such as
-``/usr/local``.  If you use ``bash``, the following instructions
-should do:
+Yices requires CaDiCaL 3.1.0 or later. The configure script checks this
+and stops if the CaDiCaL library is older.  CaDiCaL must be built with
+option ``-fPIC`` to work with Yices.  It's also a good idea to install
+CaDiCaL in a standard location such as ``/usr/local``.  If you use
+``bash``, the following instructions should do:
 
 .. code-block:: sh
 
-   git clone https://github.com/arminbiere/cadical
+   git clone --branch rel-3.1.0 https://github.com/arminbiere/cadical
    cd cadical
-   CXXFLAGS=-fPIC ./configure
+   CFLAGS=-fPIC CXXFLAGS=-fPIC ./configure
    make
    make test
    sudo install build/libcadical.a /usr/local/lib

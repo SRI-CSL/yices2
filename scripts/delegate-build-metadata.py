@@ -22,7 +22,7 @@ import tempfile
 PROFILE = "yices-delegate-metadata-v1"
 COMPONENTS = {
     "cadical": ("make-build-header.sh", "build.hpp", "DATE",
-                "d08d2b1c7a81cbc1a0c1a7c26e84aad9b759c562d343d80e1971de8955142f8a"),
+                "59c65c7753a82357b744843f757b450b112018ebe728256818b925f268609315"),
     "kissat": ("generate-build-header.sh", "build.h", "BUILD",
                "6a5e1d5ed086f548d6f95f248207a7df4c2d2254040737bf9f75b240d05aeab0"),
 }
