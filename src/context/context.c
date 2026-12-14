@@ -3539,6 +3539,9 @@ static occ_t internalize_to_eterm(context_t *ctx, term_t t) {
       // of one unit tuple type, yices shall print sat.
       // When yices checks (/= t1 t2) for two different terms t1 and t2
       // of one unit tuple type, yices shall print unsat.
+      // When yices checks formulas that give different values to one
+      // uninterpreted function at two different terms of one unit type,
+      // yices shall print unsat.
       assert(! intern_tbl_root_is_mapped(&ctx->intern, root) ||
              intern_tbl_map_of_root(&ctx->intern, root) == occ2code(u));  // LCOV_EXCL_LINE - consistency check
     }
