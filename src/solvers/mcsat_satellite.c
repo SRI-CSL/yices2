@@ -418,6 +418,12 @@ static smt_status_t mcsat_satellite_check(mcsat_satellite_t *sat, bool force, bo
     return YICES_STATUS_UNKNOWN;
   }
 
+  // While a CDCL(T) context has an MCSAT satellite, when `yices_smt2`
+  // processes `check-sat`, the satellite shall use the current fixed variable
+  // order of the context.
+  ivector_copy(&sat->mctx.mcsat_var_order, sat->ctx->mcsat_var_order.data, sat->ctx->mcsat_var_order.size);
+  ivector_copy(&sat->mctx.mcsat_initial_var_order, sat->ctx->mcsat_initial_var_order.data, sat->ctx->mcsat_initial_var_order.size);
+
   mcsat_satellite_build_assumptions(sat, false);
   sig = mcsat_satellite_signature(sat);
   if (!force && sat->cache_valid && sat->cache_signature == sig) {
