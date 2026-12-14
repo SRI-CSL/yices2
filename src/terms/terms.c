@@ -1293,8 +1293,12 @@ void add_unit_type_rep(term_table_t *table, type_t tau, term_t t) {
  * Store t as the unique term of type tau:
  * - tau must be a singleton type
  * - t must be a valid term occurrence of type tau
- * - there mustn't be a representative for tau already or
- *   the representative must be equal to t
+ * - if tau has a representative already, keep it (t need not be equal
+ *   to the representative: a unit type can have several terms, e.g.,
+ *   a fresh uninterpreted term)
+ *
+ * When yices_tuple builds a second term of a tuple type that has one value, the
+ * term table shall keep the first term as the representative of that type.
  */
 void store_unit_type_rep(term_table_t *table, type_t tau, term_t t) {
   int_hmap_pair_t *p;
@@ -1306,38 +1310,24 @@ void store_unit_type_rep(term_table_t *table, type_t tau, term_t t) {
   if (p->val == -1) { // i.e., EMPTY_KEY
     p->val = t;
   }
-  assert(p->val == t);
 }
 
 
 /*
- * Remove the representative of type tau from the table.
+ * Remove the representative of type tau from the table if it is t.
  * - tau must be a singleton type
- * - no effect if tau has no representative
+ * - no effect if tau has no representative or if the representative
+ *   is not t
  */
-static void remove_unit_type_rep(term_table_t *table, type_t tau) {
+static void remove_unit_type_rep(term_table_t *table, type_t tau, term_t t) {
   int_hmap_pair_t *p;
 
   assert(is_unit_type(table->types, tau));
   p = int_hmap_find(&table->utbl, tau);
-  if (p != NULL) {
+  if (p != NULL && p->val == t) {
     int_hmap_erase(&table->utbl, p);
   }
 }
-
-
-/*
- * For debugging, check that the representative for type
- * tau is equal to t.
- */
-#ifndef NDEBUG
-static bool is_unit_type_rep(term_table_t *table, type_t tau, term_t t) {
-  term_t rep;
-
-  rep = unit_type_rep(table, tau);
-  return rep == NULL_TERM || rep == t;
-}
-#endif
 
 
 
@@ -1511,8 +1501,12 @@ static void delete_term(term_table_t *table, int32_t i) {
   // deal with unit types
   tau = type_for_idx(table, i);
   if (is_unit_type(table->types, tau)) {
-    assert(is_unit_type_rep(table, tau, pos_term(i)));
-    remove_unit_type_rep(table, tau);
+    /*
+     * When yices_garbage_collect deletes a term of a unit type that is not the
+     * representative of that type, the term table shall keep the representative
+     * of that type.
+     */
+    remove_unit_type_rep(table, tau, pos_term(i));
   }
 
   // remove the default name for pos_term(i)
