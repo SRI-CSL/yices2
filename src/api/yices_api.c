@@ -1252,8 +1252,11 @@ EXPORTED char *yices_error_string(void) {
 
 /*
  * Reset the internal term/types/pprod tables
+ * - the free variable collector caches sets by term index, and new terms
+ *   reuse the indices, so it is deleted too
  */
 void yices_reset_tables(void) {
+  delete_fvars();
   reset_term_manager(__yices_globals.manager);
   reset_term_table(__yices_globals.terms);
   reset_pprod_table(__yices_globals.pprods);
