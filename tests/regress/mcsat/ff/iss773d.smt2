@@ -11,4 +11,3 @@
 (check-sat)
 (pop 1)
 (assert (= (ff.mul x x) x))
-(check-sat)

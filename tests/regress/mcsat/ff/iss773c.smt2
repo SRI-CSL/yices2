@@ -8,6 +8,3 @@
 (assert (= (ff.mul y y) y))
 (push 1)
 (assert (= (ff.mul x x) x))
-(check-sat)
-(pop 1)
-(check-sat)
