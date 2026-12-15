@@ -161,6 +161,28 @@ void check_order_term_after_gc(set_order_fun_t set_order) {
   yices_free_context(ctx);
 }
 
+/*
+ * Issue #748: a variable made by yices_new_variable is a valid term, but it is not an uninterpreted term.
+ */
+void check_order_variable(set_order_fun_t set_order) {
+  ctx_config_t* config = yices_new_config();
+  yices_default_config_for_logic(config, "QF_NRA");
+  context_t* ctx = yices_new_context(config);
+  yices_free_config(config);
+  assert(ctx != NULL);
+
+  term_t v = yices_new_variable(yices_real_type());
+  assert(v != NULL_TERM);
+
+  yices_clear_error();
+  smt_status_t status = set_order(ctx, 1, &v);
+
+  assert(status == YICES_STATUS_ERROR);
+  assert(yices_error_code() == VARIABLE_REQUIRED);
+
+  yices_free_context(ctx);
+}
+
 int main(void)
 {
   if (! yices_has_mcsat()) {
@@ -172,6 +194,18 @@ int main(void)
   check_initial_order();
   check_order_term_after_gc(yices_mcsat_set_fixed_var_order);
   check_order_term_after_gc(yices_mcsat_set_initial_var_order);
+
+  // While the context has the MCSAT solver, if a term in the array of
+  // `yices_mcsat_set_fixed_var_order` is a valid term that is not an
+  // uninterpreted term, then `yices_mcsat_set_fixed_var_order` shall return
+  // `YICES_STATUS_ERROR` with the error code `VARIABLE_REQUIRED`.
+  check_order_variable(yices_mcsat_set_fixed_var_order);
+
+  // While the context has the MCSAT solver, if a term in the array of
+  // `yices_mcsat_set_initial_var_order` is a valid term that is not an
+  // uninterpreted term, then `yices_mcsat_set_initial_var_order` shall return
+  // `YICES_STATUS_ERROR` with the error code `VARIABLE_REQUIRED`.
+  check_order_variable(yices_mcsat_set_initial_var_order);
 
   yices_exit();
 
