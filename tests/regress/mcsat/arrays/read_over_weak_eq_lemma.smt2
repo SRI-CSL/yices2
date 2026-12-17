@@ -1,3 +1,7 @@
+; When the MCSAT solver returns sat, the model shall give equal values to two array terms that have the same value in the MCSAT trail.
+; When the MCSAT solver returns sat, the model shall evaluate each select term that has a value in the MCSAT trail to that trail value.
+; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+(set-option :produce-models true)
 (set-logic QF_AX)
 (set-info :status sat)
 (declare-sort I 0)
@@ -11,9 +15,15 @@
 (declare-fun u () E)
 (declare-fun x () Bool)
 
-(assert (not (= i j)))
-(assert (= (select a i) v))
-(assert (= (select b i) u))
-(assert (= (store a j w) b))
-(assert (or (not x) (not (= (select a i) (select b i)))))
+(define-fun chk_0 () Bool (not (= i j)))
+(assert chk_0)
+(define-fun chk_1 () Bool (= (select a i) v))
+(assert chk_1)
+(define-fun chk_2 () Bool (= (select b i) u))
+(assert chk_2)
+(define-fun chk_3 () Bool (= (store a j w) b))
+(assert chk_3)
+(define-fun chk_4 () Bool (or (not x) (not (= (select a i) (select b i)))))
+(assert chk_4)
 (check-sat)
+(get-value (chk_0 chk_1 chk_2 chk_3 chk_4))

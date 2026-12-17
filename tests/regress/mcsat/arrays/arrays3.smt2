@@ -1,3 +1,6 @@
+; When the MCSAT solver returns sat, the model shall give equal values to two array terms that have the same value in the MCSAT trail.
+; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+(set-option :produce-models true)
 (set-logic QF_AX)
 (set-info :source |
 Benchmarks used in the followin paper:
@@ -17,7 +20,10 @@ http://www.ai.dist.unige.it/pdpar05/
 (declare-fun a2 () (Array Index Element))
 (declare-fun i1 () Index)
 (declare-fun i2 () Index)
-(assert (let ((?v_0 (store a2 i1 (select a1 i1))) (?v_1 (store a1 i1 (select a2 i1)))) (= (store ?v_1 i1 (select ?v_0 i2)) (store ?v_0 i2 (select ?v_1 i2)))))
-(assert (not (= a1 a2)))
+(define-fun chk_0 () Bool (let ((?v_0 (store a2 i1 (select a1 i1))) (?v_1 (store a1 i1 (select a2 i1)))) (= (store ?v_1 i1 (select ?v_0 i2)) (store ?v_0 i2 (select ?v_1 i2)))))
+(assert chk_0)
+(define-fun chk_1 () Bool (not (= a1 a2)))
+(assert chk_1)
 (check-sat)
+(get-value (chk_0 chk_1))
 (exit)
