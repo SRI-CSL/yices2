@@ -1187,7 +1187,9 @@ Error Reports
 
    .. c:enum:: MDL_CONSTRUCTION_FAILED
 
-      Function :c:func:`yices_model_from_map` failed for some other reason.
+      Function :c:func:`yices_model_from_map` failed for some other reason,
+      or :c:func:`yices_model_make_function` or :c:func:`yices_model_set_function`
+      got two mappings with equal arguments and results that are not known to be equal.
   
    .. c:enum:: MDL_GEN_TYPE_NOT_SUPPORTED
 

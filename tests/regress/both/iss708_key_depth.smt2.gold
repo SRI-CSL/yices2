@@ -1,0 +1,11 @@
+sat
+(((= c b) true))
+(((=> (= c b) (= (select (store a c #b1) b) #b1)) true))
+(((select (store a c #b1) b) #b1))
+((define-fun k1 () A (store ((as const A) #b0) #b1 #b1))
+ (define-fun k2 () A ((as const A) #b0))
+ (define-fun k3 () A ((as const A) #b1))
+ (define-fun k4 () A (store ((as const A) #b0) #b0 #b1))
+ (define-fun b () A2 ((as const A2) true))
+ (define-fun d () A2 (store ((as const A2) true) (store ((as const A) #b0) #b1 #b1) false))
+ (define-fun a () (Array A2 (_ BitVec 1)) ((as const (Array A2 (_ BitVec 1))) #b0)))

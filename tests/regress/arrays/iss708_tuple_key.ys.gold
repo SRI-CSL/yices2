@@ -1,0 +1,15 @@
+sat
+(function h
+ (type (-> bool bool))
+ (default true))
+(function g
+ (type (-> bool bool))
+ (default false))
+(function K
+ (type (-> (tuple (-> bool bool) int) int))
+ (= (K (mk-tuple h 1)) 7)
+ (default 0))
+7
+true
+9
+true

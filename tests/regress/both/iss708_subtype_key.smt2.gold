@@ -1,0 +1,3 @@
+sat
+(((select K (store F 0 u1)) 7))
+(((= (select K (store F 0 u1)) 7) true))
