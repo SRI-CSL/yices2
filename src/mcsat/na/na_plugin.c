@@ -449,8 +449,10 @@ void na_plugin_new_term_notify(plugin_t* plugin, term_t t, trail_token_t* prop) 
     prop->lemma(prop, ineq2);
     break;
   }
-  case UNINTERPRETED_TERM: {
-    // If scalar, add lemma
+  case UNINTERPRETED_TERM:
+  case APP_TERM: {
+    // If scalar, add lemma: an application of a function with a scalar range
+    // needs the same lemma as an uninterpreted constant of the scalar type
     type_kind_t type_kind = term_type_kind(terms, t);
     if (type_kind == SCALAR_TYPE) {
       // 0 <= t < type size
