@@ -1,0 +1,8 @@
+(define-type S2 (scalar c0 c1))
+(define f::(-> S2 bool))
+(define g::(-> S2 bool))
+(assert (/= f g))
+(check)
+(assert (= (f c0) (g c0)))
+(assert (= (f c1) (g c1)))
+(check)

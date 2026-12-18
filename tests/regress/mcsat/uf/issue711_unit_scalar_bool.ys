@@ -1,0 +1,4 @@
+(define-type U1 (scalar only))
+(define h::(-> U1 bool))
+(assert (h only))
+(check)
