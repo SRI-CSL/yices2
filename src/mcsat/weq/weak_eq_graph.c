@@ -106,8 +106,9 @@ void weq_graph_assert_generated_equality_sensitive(weq_graph_t* weq, const char*
   if (!mcsat_branch_equality_sensitivity_is_frozen(weq->ctx)) {
     return;
   }
-  tau = term_type(weq->ctx->terms, lhs);
-  assert(tau == term_type(weq->ctx->terms, rhs) &&
+  tau = super_type(weq->ctx->types, term_type(weq->ctx->terms, lhs),
+                   term_type(weq->ctx->terms, rhs));
+  assert(tau != NULL_TYPE &&
          "WEQ generated equality on mismatched types");
   assert(mcsat_branch_type_is_equality_sensitive(weq->ctx, tau) &&
          "WEQ generated equality on non-sensitive type");
@@ -118,8 +119,9 @@ static
 bool weq_graph_pair_allows_diseq_reason(weq_graph_t* weq, term_t lhs, term_t rhs) {
   type_t tau;
 
-  tau = term_type(weq->ctx->terms, lhs);
-  if (tau != term_type(weq->ctx->terms, rhs)) {
+  tau = super_type(weq->ctx->types, term_type(weq->ctx->terms, lhs),
+                   term_type(weq->ctx->terms, rhs));
+  if (tau == NULL_TYPE) {
     return false;
   }
 
@@ -1076,7 +1078,7 @@ bool weq_graph_array_weak_congruence_at(weq_graph_t* weq, const ivector_t* selec
     for (j = 0; !res && j < select_terms->size; ++ j) {
       term_t t_j = select_terms->data[j];
       type_t t_j_type = term_type(terms, t_j);
-      if (t_i_type != t_j_type ||
+      if (super_type(weq->ctx->types, t_i_type, t_j_type) == NULL_TYPE ||
           !eq_graph_are_equal(weq->eq_graph, t_i, t_j)) {
         continue;
       }
@@ -1276,7 +1278,7 @@ bool weq_graph_array_read_over_write_check(weq_graph_t* weq, ivector_t* conflict
       type_t t_j_type = term_type(terms, t_j);
       composite_term_t* e_j_desc = app_term_desc(terms, t_j);
       if (t_i == t_j ||
-          t_i_type != t_j_type ||
+          super_type(weq->ctx->types, t_i_type, t_j_type) == NULL_TYPE ||
           weq_graph_app_index_arity(e_i_desc) != weq_graph_app_index_arity(e_j_desc) ||
           !weq_graph_index_vectors_equal(weq, weq_graph_app_index_arity(e_i_desc),
                                          weq_graph_app_indices(e_i_desc),
