@@ -577,6 +577,13 @@ void na_plugin_new_term_notify(plugin_t* plugin, term_t t, trail_token_t* prop) 
       break;
     }
     case CONSTANT_TERM: {
+      // A scalar constant is a variable of the constraints that contain it.
+      // Register it now, so that its value enters the libpoly model when the
+      // trail assignment below is processed, also when a constraint that
+      // contains the constant is added after that.
+      if (!lp_data_variable_has_term(&na->lp_data, t)) {
+        lp_data_add_lp_variable(&na->lp_data, terms, t);
+      }
       // Propagate constant value
       int32_t int_value;
       _o_yices_scalar_const_value(t, &int_value);
