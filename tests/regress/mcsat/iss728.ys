@@ -1,0 +1,13 @@
+;; Issue #728: MCSAT makes a diff witness for (/= f g). The witness has the
+;; scalar type S1, and the NA plugin reports the lemma (= mcsat_diff_0_0 a)
+;; for it during the search. MCSAT did not assert that lemma, gave the witness
+;; a value outside S1, and printed sat.
+;;
+;; S1 has one element, so (= (f x) (g x)) makes f and g equal: unsat.
+(define-type S1 (scalar a))
+(define f::(-> S1 bool))
+(define g::(-> S1 bool))
+(define x::S1)
+(assert (= (f x) (g x)))
+(assert (/= f g))
+(check)
