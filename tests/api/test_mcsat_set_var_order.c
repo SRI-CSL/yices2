@@ -179,6 +179,7 @@ void check_order_variable(set_order_fun_t set_order) {
 
   assert(status == YICES_STATUS_ERROR);
   assert(yices_error_code() == VARIABLE_REQUIRED);
+  assert(yices_error_report()->term1 == v);
 
   yices_free_context(ctx);
 }

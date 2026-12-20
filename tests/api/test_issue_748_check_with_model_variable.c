@@ -48,6 +48,7 @@ int main(void)
   smt_status_t status = yices_check_context_with_model(ctx, NULL, mdl, 1, &v);
   assert(status == YICES_STATUS_ERROR);
   assert(yices_error_code() == MCSAT_ERROR_ASSUMPTION_TERM_NOT_SUPPORTED);
+  assert(yices_error_report()->term1 == v);
 
   // While the context has the MCSAT solver, if a term in the array of
   // `yices_check_context_with_model_and_hint` is a valid term that is not an
@@ -58,6 +59,7 @@ int main(void)
   status = yices_check_context_with_model_and_hint(ctx, NULL, mdl, 1, &v, 0);
   assert(status == YICES_STATUS_ERROR);
   assert(yices_error_code() == MCSAT_ERROR_ASSUMPTION_TERM_NOT_SUPPORTED);
+  assert(yices_error_report()->term1 == v);
 
   yices_free_model(mdl);
   yices_free_context(ctx);
