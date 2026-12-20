@@ -1334,7 +1334,9 @@ previously set ordering.
 
    - *ctx* is a context
 
-   - *t* is an array of variables
+   - *t* is an array of uninterpreted terms. A term created by
+     :c:func:`yices_new_variable` is not an uninterpreted term and is
+     rejected.
 
    - *n* is the size of the *t* array
 
@@ -1347,9 +1349,11 @@ previously set ordering.
 
      -- error code: :c:enum:`CTX_OPERATION_NOT_SUPPORTED`
 
-   - If the terms in the *t* array are not variables:
+   - If a term in the *t* array is not an uninterpreted term:
 
      -- error code: :c:enum:`VARIABLE_REQUIRED`
+
+     -- term1 := *t[i]*
 
 
 Set a Initial Variable Ordering for MCSat
@@ -1368,7 +1372,9 @@ onward.
 
    - *ctx* is a context
 
-   - *t* is an array of variables
+   - *t* is an array of uninterpreted terms. A term created by
+     :c:func:`yices_new_variable` is not an uninterpreted term and is
+     rejected.
 
    - *n* is the size of the *t* array
 
@@ -1381,9 +1387,11 @@ onward.
 
      -- error code: :c:enum:`CTX_OPERATION_NOT_SUPPORTED`
 
-   - If the terms in the *t* array are not variables:
+   - If a term in the *t* array is not an uninterpreted term:
 
      -- error code: :c:enum:`VARIABLE_REQUIRED`
+
+     -- term1 := *t[i]*
 
 
 .. _params:
