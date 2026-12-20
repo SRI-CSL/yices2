@@ -315,6 +315,7 @@ void ptr_hmap_remove_records(ptr_hmap_t *hmap, void *aux, ptr_hmap_filter_t f) {
       d->key = PHMAP_DEL_KEY;
       k ++;
     }
+    d ++;
   }
 
   // k = number of deletions

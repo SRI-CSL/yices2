@@ -1,0 +1,12 @@
+(error "in (set-option :yices-mcsat-var-order ...): list of variables required")
+(x)
+(error "in (set-option :yices-mcsat-var-order ...): list of variables required")
+(x)
+(error "in (set-option :yices-mcsat-var-order ...): list of variables required")
+(x)
+(error "in (set-option :yices-ef-max-iters ...): integer required")
+5
+(error "in (set-option :yices-ef-max-iters ...): integer required")
+5
+(error "in (set-option :yices-ef-max-iters ...): integer required")
+5

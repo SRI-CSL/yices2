@@ -1252,8 +1252,11 @@ EXPORTED char *yices_error_string(void) {
 
 /*
  * Reset the internal term/types/pprod tables
+ * - the free variable collector caches sets by term index, and new terms
+ *   reuse the indices, so it is deleted too
  */
 void yices_reset_tables(void) {
+  delete_fvars();
   reset_term_manager(__yices_globals.manager);
   reset_term_table(__yices_globals.terms);
   reset_pprod_table(__yices_globals.pprods);
@@ -2530,6 +2533,25 @@ static bool check_good_vars_or_uninterpreted(term_manager_t *mngr, uint32_t n, c
   tbl = term_manager_get_terms(mngr);
   for (i=0; i<n; i++) {
     if (is_neg_term(v[i]) || !term_is_var_or_uninterpreted(tbl, v[i])) {
+      error_report_t *error = get_yices_error();
+      error->code = VARIABLE_REQUIRED;
+      error->term1 = v[i];
+      return false;
+    }
+  }
+
+  return true;
+}
+
+// Check that all terms of v are uninterpreted terms (not variables)
+// all elements of v must be good terms
+static bool check_good_uninterpreted(term_manager_t *mngr, uint32_t n, const term_t *v) {
+  term_table_t *tbl;
+  uint32_t i;
+
+  tbl = term_manager_get_terms(mngr);
+  for (i=0; i<n; i++) {
+    if (is_neg_term(v[i]) || term_kind(tbl, v[i]) != UNINTERPRETED_TERM) {
       error_report_t *error = get_yices_error();
       error->code = VARIABLE_REQUIRED;
       error->term1 = v[i];
@@ -9937,10 +9959,10 @@ EXPORTED smt_status_t yices_check_context_with_assumptions(context_t *ctx, const
 
 /*
  * Check that all terms in array t[0 ... n-1] are valid and that they are all
- * uninterpreted or variables.
+ * uninterpreted terms.
  */
 static bool _o_good_terms_for_check_with_model(uint32_t n, const term_t t[]) {
-  return check_good_terms(__yices_globals.manager, n, t) && check_good_vars_or_uninterpreted(__yices_globals.manager, n, t);
+  return check_good_terms(__yices_globals.manager, n, t) && check_good_uninterpreted(__yices_globals.manager, n, t);
 }
 
 static bool good_terms_for_check_with_model(uint32_t n, const term_t t[]) {
@@ -9963,7 +9985,7 @@ static bool _o_good_assumption_terms_for_mcsat(uint32_t n, const term_t t[]) {
  * Check context with model
  * - param = parameter for check sat (or NULL for default parameters)
  * - mdl = a model
- * - t = array of n variables or uninterpred terms
+ * - t = array of n uninterpreted terms
  *
  * This checks ctx /\ t[0] = val(mdl, t[0]) /\ .... /\ t[n-1] = val(mdl, t[n-1])
  */
@@ -9976,6 +9998,10 @@ static smt_status_t _o_yices_check_context_with_model(context_t *ctx, const para
     return YICES_STATUS_ERROR;
   }
 
+  // While the context has the MCSAT solver, if a term in the array of
+  // `yices_check_context_with_model` is a valid term that is not an
+  // uninterpreted term, then `yices_check_context_with_model` shall return
+  // `YICES_STATUS_ERROR` with the error code `MCSAT_ERROR_ASSUMPTION_TERM_NOT_SUPPORTED`.
   if (! _o_good_assumption_terms_for_mcsat(n, t)) {
     // Normalize the error code: VARIABLE_REQUIRED (set by the
     // term-shape check) becomes MCSAT_ERROR_ASSUMPTION_TERM_NOT_SUPPORTED,
@@ -10047,7 +10073,7 @@ EXPORTED smt_status_t yices_check_context_with_model(context_t *ctx, const param
  * Check context with model and hint
  * - param = parameter for check sat (or NULL for default parameters)
  * - mdl = a model
- * - t = array of n variables or uninterpred terms
+ * - t = array of n uninterpreted terms
  * - m = number of terms that are asserted to be equal to their model values,
  *       the remaining are treated as hints
  *
@@ -10063,6 +10089,10 @@ static smt_status_t _o_yices_check_context_with_model_and_hint(context_t *ctx, c
     return YICES_STATUS_ERROR;
   }
 
+  // While the context has the MCSAT solver, if a term in the array of
+  // `yices_check_context_with_model_and_hint` is a valid term that is not an
+  // uninterpreted term, then `yices_check_context_with_model_and_hint` shall return
+  // `YICES_STATUS_ERROR` with the error code `MCSAT_ERROR_ASSUMPTION_TERM_NOT_SUPPORTED`.
   if (! _o_good_assumption_terms_for_mcsat(n, t)) {
     // See note in _o_yices_check_context_with_model.
     if (yices_error_code() == VARIABLE_REQUIRED) {
@@ -10138,6 +10168,10 @@ EXPORTED smt_status_t yices_mcsat_set_fixed_var_order(context_t *ctx, uint32_t n
     return YICES_STATUS_ERROR;
   }
 
+  // While the context has the MCSAT solver, if a term in the array of
+  // `yices_mcsat_set_fixed_var_order` is a valid term that is not an
+  // uninterpreted term, then `yices_mcsat_set_fixed_var_order` shall return
+  // `YICES_STATUS_ERROR` with the error code `VARIABLE_REQUIRED`.
   if (! good_terms_for_check_with_model(n, t)) {
     set_error_code(VARIABLE_REQUIRED);
     return YICES_STATUS_ERROR;
@@ -10160,6 +10194,10 @@ EXPORTED smt_status_t yices_mcsat_set_initial_var_order(context_t *ctx, uint32_t
     return YICES_STATUS_ERROR;
   }
 
+  // While the context has the MCSAT solver, if a term in the array of
+  // `yices_mcsat_set_initial_var_order` is a valid term that is not an
+  // uninterpreted term, then `yices_mcsat_set_initial_var_order` shall return
+  // `YICES_STATUS_ERROR` with the error code `VARIABLE_REQUIRED`.
   if (! good_terms_for_check_with_model(n, t)) {
     set_error_code(VARIABLE_REQUIRED);
     return YICES_STATUS_ERROR;

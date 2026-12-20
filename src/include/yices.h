@@ -3546,6 +3546,10 @@ __YICES_DLLSPEC__ extern smt_status_t yices_check_context_with_model_and_hint(co
  * If the context does not have the MCSAT solver enabled
  *   code = CTX_OPERATION_NOT_SUPPORTED
  *
+ * If t[i] is not an uninterpreted term (a variable, for example)
+ *   code = VARIABLE_REQUIRED
+ *   term1 = t[i]
+ *
  * Since 2.6.5
  */
 __YICES_DLLSPEC__ extern smt_status_t yices_mcsat_set_fixed_var_order(context_t *ctx,
@@ -3567,6 +3571,10 @@ __YICES_DLLSPEC__ extern smt_status_t yices_mcsat_set_fixed_var_order(context_t 
  *
  * If the context does not have the MCSAT solver enabled
  *   code = CTX_OPERATION_NOT_SUPPORTED
+ *
+ * If t[i] is not an uninterpreted term (a variable, for example)
+ *   code = VARIABLE_REQUIRED
+ *   term1 = t[i]
  *
  * Since 2.6.5
  */

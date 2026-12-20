@@ -1,0 +1,13 @@
+;; Issue 756: an ite term of a unit scalar type is a second term of that type.
+;; The ite term is an unmapped composite term, so it reaches the second
+;; unit-type mapping site of internalize_to_eterm.
+;; When yices checks formulas that give different values to one uninterpreted
+;; function at two different terms of one unit type, yices shall print unsat.
+(define-type U1 (scalar only))
+(define k1::U1)
+(define k2::U1)
+(define c::bool)
+(define f::(-> U1 int))
+(assert (= (f (ite c k1 k2)) 3))
+(assert (= (f only) 4))
+(check)
