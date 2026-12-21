@@ -48,6 +48,20 @@ extern type_t _o_yices_tuple_type(uint32_t n, const type_t elem[]);
 
 extern type_t _o_yices_function_type(uint32_t n, const type_t dom[], type_t range);
 
+extern type_t _o_yices_type_variable(uint32_t id);
+
+extern int32_t _o_yices_type_constructor(const char *name, uint32_t n);
+
+extern int32_t _o_yices_type_macro(const char *name, uint32_t n, type_t *vars, type_t body);
+
+extern type_t _o_yices_instance_type(int32_t cid, uint32_t n, type_t tau[]);
+
+extern int32_t _o_yices_get_macro_by_name(const char *name);
+
+extern void _o_yices_remove_type_macro_name(const char *name);
+
+extern void _o_yices_delete_type_macro(int32_t id);
+
 
 /***********************
  *  TERM CONSTRUCTORS  *

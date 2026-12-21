@@ -1068,6 +1068,29 @@ else
    fi
 fi
 
+dnl Where the CaDiCaL delegate is enabled, if the CaDiCaL 3.1.0 check fails,
+dnl then configure shall stop with an error message that contains "CaDiCaL
+dnl 3.1.0 or later is required" and names CPPFLAGS, LDFLAGS and LIBS.
+dnl Where the CaDiCaL delegate is enabled, when the CaDiCaL 3.1.0 check
+dnl passes, configure shall write HAVE_CADICAL_DELEGATE=yes to
+dnl configs/make.include.<platform>.
+dnl Where the CaDiCaL delegate is not enabled, configure shall not run the
+dnl CaDiCaL 3.1.0 check.
+if test $HAVE_CADICAL_DELEGATE = yes ; then
+   cadical_save_CPPFLAGS="$CPPFLAGS"
+   if test "x$STATIC_DELEGATES_INCLUDE_DIR" != x ; then
+      CPPFLAGS="-I$STATIC_DELEGATES_INCLUDE_DIR $CPPFLAGS"
+   fi
+   AC_MSG_CHECKING([for CaDiCaL 3.1.0 or later])
+   AC_LINK_IFELSE(
+      [AC_LANG_PROGRAM([[#include <ccadical.h>]],
+                       [[size_t n; return ccadical_options(0, &n) != 0;]])],
+      [AC_MSG_RESULT(yes)],
+      [AC_MSG_RESULT(no)
+       AC_MSG_ERROR([*** CaDiCaL 3.1.0 or later is required: a program that calls ccadical_options does not compile and link. See config.log for the compiler output. Set CPPFLAGS, LDFLAGS and LIBS to find ccadical.h and libcadical of CaDiCaL 3.1.0 or later. LIBS must also name the C++ runtime (-lstdc++ or -lc++) ***])])
+   CPPFLAGS="$cadical_save_CPPFLAGS"
+fi
+
 #
 # Default GMP
 #

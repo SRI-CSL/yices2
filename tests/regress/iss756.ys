@@ -1,0 +1,15 @@
+;; Issue #756: (mk-tuple k) is a second term of the tuple type T, which has one
+;; value, and a debug build stopped in store_unit_type_rep.
+;;
+;; When yices_tuple builds a second term of a tuple type that has one value, the
+;; term table shall keep the first term as the representative of that type.
+;;
+;; When yices checks (= t1 t2) for two different terms t1 and t2 of one unit
+;; tuple type, yices shall print sat.
+(define-type U1 (scalar only))
+(define-type T (tuple U1))
+(define k::U1)
+(define t1::T (mk-tuple only))
+(define t2::T (mk-tuple k))
+(assert (= t1 t2))
+(check)

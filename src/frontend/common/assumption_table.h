@@ -44,7 +44,7 @@
  * Element in the table:
  */
 typedef struct assumption_s {
-  const char* name;
+  char *name;  // a copy, owned by the table
   term_t term;
   bool polarity;
 } assumption_t;
@@ -88,7 +88,8 @@ extern void reset_assumption_table(assumption_table_t *table);
 /*
  * Add an assumption to the table
  * - t = assumed term
- * - name = name to use for t
+ * - name = name to use for t. The table stores a copy of name, so
+ *   the caller can free name or use its memory again after this call.
  * - polarity: true if the assumption is 'name'
  *             false if the assumption is '(not name)'
  */

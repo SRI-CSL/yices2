@@ -1,0 +1,12 @@
+;; Issue #756: two different terms of the unit tuple type T in a disequality.
+;; A debug build stopped in internalize_to_eterm (context.c).
+;;
+;; When yices checks (/= t1 t2) for two different terms t1 and t2 of one unit
+;; tuple type, yices shall print unsat.
+(define-type U1 (scalar only))
+(define-type T (tuple U1))
+(define k::U1)
+(define t1::T (mk-tuple only))
+(define t2::T (mk-tuple k))
+(assert (/= t1 t2))
+(check)
