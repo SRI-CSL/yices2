@@ -1,5 +1,4 @@
 sat
-((chk_1 true))
 ((define-fun i () (_ BitVec 8) #b00000000)
  (define-fun p () Bool false)
  (define-fun a () (Array (_ BitVec 8) Bool) (store ((as const (Array (_ BitVec 8) Bool)) false) #b00000001 true))

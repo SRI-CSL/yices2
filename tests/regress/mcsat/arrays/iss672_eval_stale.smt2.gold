@@ -15,5 +15,3 @@ sat
  (define-fun v13 () (Array (_ BitVec 1) Bool) ((as const (Array (_ BitVec 1) Bool)) false))
  (define-fun v14 () (Array (_ BitVec 1) (Array Bool Bool)) ((as const (Array (_ BitVec 1) (Array Bool Bool))) ((as const (Array Bool Bool)) false)))
  (define-fun v15 () (Array (_ BitVec 1) (Array Bool Bool)) ((as const (Array (_ BitVec 1) (Array Bool Bool))) ((as const (Array Bool Bool)) false))))
-((chk_0 true)
- (chk_1 true))

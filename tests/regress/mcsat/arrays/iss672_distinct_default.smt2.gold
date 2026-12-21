@@ -1,39 +1,42 @@
 sat
-((define-fun v0_0 () (_ BitVec 1) #b0)
- (define-fun v0_1 () (_ BitVec 1) #b0)
- (define-fun v0_2 () (_ BitVec 1) #b0)
+((define-fun v0_0 () (_ BitVec 1) #b1)
+ (define-fun v0_2 () (_ BitVec 1) #b1)
  (define-fun v1_0 () Bool true)
  (define-fun v1_1 () Bool false)
- (define-fun v2_0 () (Array (_ BitVec 1) (_ BitVec 1)) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1))
- (define-fun v2_1 () (Array (_ BitVec 1) (_ BitVec 1)) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0))
- (define-fun v2_2 () (Array (_ BitVec 1) (_ BitVec 1)) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0))
- (define-fun v2_3 () (Array (_ BitVec 1) (_ BitVec 1)) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0))
+ (define-fun v2_0 () (Array (_ BitVec 1) (_ BitVec 1)) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b0))
+ (define-fun v2_1 () (Array (_ BitVec 1) (_ BitVec 1)) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1))
+ (define-fun v2_2 () (Array (_ BitVec 1) (_ BitVec 1)) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1))
+ (define-fun v2_3 () (Array (_ BitVec 1) (_ BitVec 1)) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1))
  (define-fun v2_4 () (Array (_ BitVec 1) (_ BitVec 1)) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b0))
- (define-fun v3_2 () (Array Bool (_ BitVec 1)) (store ((as const (Array Bool (_ BitVec 1))) #b1) true #b0))
- (define-fun v3_3 () (Array Bool (_ BitVec 1)) ((as const (Array Bool (_ BitVec 1))) #b1))
- (define-fun v3_4 () (Array Bool (_ BitVec 1)) ((as const (Array Bool (_ BitVec 1))) #b0))
+ (define-fun v3_2 () (Array Bool (_ BitVec 1)) ((as const (Array Bool (_ BitVec 1))) #b0))
+ (define-fun v3_3 () (Array Bool (_ BitVec 1)) ((as const (Array Bool (_ BitVec 1))) #b0))
+ (define-fun v3_4 () (Array Bool (_ BitVec 1)) ((as const (Array Bool (_ BitVec 1))) #b1))
  (define-fun
    v4_0
    ()
    (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1)))
    (store
-    ((as const (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1)))) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0))
+    (store ((as const (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1)))) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1))
+           (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0))
     (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0)
-    ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1)))
+    ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b0)))
  (define-fun
    v4_1
    ()
    (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1)))
    (store
-    ((as const (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1)))) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0))
+    (store ((as const (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1)))) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1))
+           (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0))
     (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0)
-    ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1)))
+    ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b0)))
  (define-fun
    v4_2
    ()
    (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1)))
    (store
-    ((as const (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1)))) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0))
+    (store ((as const (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1)))) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1))
+           (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0))
     (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0)
-    ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1)))
- (define-fun f0 ((x!0 (Array Bool (_ BitVec 1)))) Bool (ite (= x!0 ((as const (Array Bool (_ BitVec 1))) #b0)) true false)))
+    ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b0)))
+ (define-fun f0 ((x!0 (Array Bool (_ BitVec 1)))) Bool
+   (ite (= x!0 (store ((as const (Array Bool (_ BitVec 1))) #b1) false #b0)) true (ite (= x!0 ((as const (Array Bool (_ BitVec 1))) #b1)) true false))))

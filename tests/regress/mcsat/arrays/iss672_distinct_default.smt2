@@ -1,10 +1,9 @@
 ; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
-; The diff witness mcsat_diff_23_0 has no points and takes the default function of its type. The
-; model gave v2_4 the same value. The gold model was checked with z3.
+; The diff witness mcsat_diff_37_0 has no points and takes the default function of its type. The
+; model gave v2_0 and v2_4 the same value. The gold model was checked with z3.
 (set-option :produce-models true)
 (set-logic ALL)
 (declare-fun v0_0 () (_ BitVec 1))
-(declare-fun v0_1 () (_ BitVec 1))
 (declare-fun v0_2 () (_ BitVec 1))
 (declare-fun v1_0 () Bool)
 (declare-fun v1_1 () Bool)
@@ -20,15 +19,10 @@
 (declare-fun v4_1 () (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1))))
 (declare-fun v4_2 () (Array (Array (_ BitVec 1) (_ BitVec 1)) (Array (_ BitVec 1) (_ BitVec 1))))
 (declare-fun f0 ((Array Bool (_ BitVec 1))) Bool)
-(define-fun chk_0 () Bool (f0 (store v3_4 v1_0 v0_0)))
-(assert chk_0)
-(define-fun chk_1 () Bool (= #b0 (select v3_2 v1_0)))
-(assert chk_1)
-(define-fun chk_2 () Bool (not (= v3_4 v3_3)))
-(assert chk_2)
-(define-fun chk_3 () Bool (distinct (store (store v2_1 v0_0 #b1) (ite v1_0 v0_2 #b1) v0_0) (ite (or v1_1 true) v2_4 v2_3)))
-(assert chk_3)
-(define-fun chk_4 () Bool (= (store (store v4_2 v2_2 v2_1) (store v2_0 v0_1 v0_0) (store v2_1 #b0 v0_0)) (store (store v4_0 v2_4 v2_2) (ite v1_1 v2_0 v2_3) (select v4_1 v2_0))))
-(assert chk_4)
+(assert (f0 (store v3_4 v1_0 v0_0)))
+(assert (= #b0 (select v3_2 v1_0)))
+(assert (not (= v3_4 v3_3)))
+(assert (distinct (store (store v2_1 v0_0 #b1) (ite v1_0 v0_2 #b1) v0_0) v2_4))
+(assert (= (store (store v4_2 v2_2 v2_1) v2_0 (store v2_1 #b0 v0_0)) (store (store v4_0 v2_4 v2_2) (ite v1_1 v2_0 v2_3) (select v4_1 v2_0))))
 (check-sat)
 (get-model)

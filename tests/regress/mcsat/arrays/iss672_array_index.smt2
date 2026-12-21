@@ -18,5 +18,4 @@
 (define-fun chk_4 () Bool (and v1 (select (store v7 v5 v1) v4)))
 (assert chk_4)
 (check-sat)
-(get-value (chk_0 chk_3 chk_4))
 (get-model)

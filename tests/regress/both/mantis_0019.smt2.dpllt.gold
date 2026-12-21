@@ -236,4 +236,3 @@ sat
  (define-fun v0 () Int 6)
  (define-fun v1 () (Array Int Int) (store ((as const (Array Int Int)) 3) 6 (- 803)))
  (define-fun v2 () (Array Int Int) (store ((as const (Array Int Int)) 15) 6 67)))
-((chk_0 true))

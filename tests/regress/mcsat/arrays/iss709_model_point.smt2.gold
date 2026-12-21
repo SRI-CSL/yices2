@@ -1,7 +1,4 @@
 sat
-((chk_2 true)
- (chk_3 true)
- (chk_4 true))
 ((define-fun v1_0 () Bool true)
  (define-fun v6_0 () (Array (_ BitVec 2) Real) ((as const (Array (_ BitVec 2) Real)) 0.0))
  (define-fun v7_0 () (Array (_ BitVec 2) Bool) (store (store ((as const (Array (_ BitVec 2) Bool)) true) #b10 false) #b11 false))

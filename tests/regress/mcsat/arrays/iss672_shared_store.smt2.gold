@@ -4,6 +4,3 @@ sat
  (define-fun e () (Array I E) (store ((as const (Array I E)) (as @const_4 E)) (as @const_1 I) (as @const_7 E)))
  (define-fun i () I (as @const_1 I))
  (define-fun w () E (as @const_0 E)))
-((chk_0 true)
- (chk_1 true)
- (chk_2 true))

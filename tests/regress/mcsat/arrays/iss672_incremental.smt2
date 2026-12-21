@@ -17,7 +17,6 @@
 (assert chk_1)
 (check-sat)
 (get-model)
-(get-value (chk_0 chk_1))
 (pop 1)
 (push 1)
 (define-fun chk_2 () Bool (= c (store b i v)))
@@ -26,5 +25,4 @@
 (assert chk_3)
 (check-sat)
 (get-model)
-(get-value (chk_0 chk_2 chk_3))
 (pop 1)

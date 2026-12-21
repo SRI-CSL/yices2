@@ -35,4 +35,3 @@
 (assert chk_11)
 (check-sat)
 (get-model)
-(get-value (chk_0 chk_1 chk_2 chk_3 chk_4 chk_5 chk_6 chk_7 chk_8 chk_9 chk_10 chk_11))

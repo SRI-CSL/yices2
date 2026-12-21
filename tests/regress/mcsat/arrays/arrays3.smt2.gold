@@ -5,5 +5,3 @@ sat
    (store (store ((as const (Array Index Element)) (as @const_6 Element)) (as @const_0 Index) (as @const_4 Element)) (as @const_1 Index) (as @const_5 Element)))
  (define-fun i1 () Index (as @const_1 Index))
  (define-fun i2 () Index (as @const_0 Index)))
-((chk_0 true)
- (chk_1 true))

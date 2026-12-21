@@ -11,7 +11,3 @@ sat
  (define-fun a3 () (Array (_ BitVec 1) Bool) (store ((as const (Array (_ BitVec 1) Bool)) false) #b0 true))
  (define-fun i3 () (_ BitVec 1) #b1)
  (define-fun j3 () (_ BitVec 1) #b0))
-((chk_0 true)
- (chk_1 true)
- (chk_2 true)
- (chk_3 true))

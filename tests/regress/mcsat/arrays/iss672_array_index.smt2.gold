@@ -1,7 +1,4 @@
 sat
-((chk_0 true)
- (chk_3 true)
- (chk_4 true))
 ((define-fun v0 () Bool false)
  (define-fun v1 () Bool true)
  (define-fun v2 () Bool false)

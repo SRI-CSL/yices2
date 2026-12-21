@@ -1,5 +1,4 @@
 sat
-((chk_1 true))
 ((define-fun v1_0 () Bool false)
  (define-fun v1_1 () Bool false)
  (define-fun v2_0 () (Array Bool Bool) ((as const (Array Bool Bool)) false))

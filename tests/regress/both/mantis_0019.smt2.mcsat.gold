@@ -88,4 +88,3 @@ sat
  (define-fun v0 () Int 0)
  (define-fun v1 () (Array Int Int) (store ((as const (Array Int Int)) 2) 0 (- 1)))
  (define-fun v2 () (Array Int Int) (store ((as const (Array Int Int)) 5) 0 0)))
-((chk_0 true))

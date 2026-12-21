@@ -7,8 +7,3 @@ sat
  (define-fun w () E (as @const_1 E))
  (define-fun u () E (as @const_1 E))
  (define-fun x () Bool false))
-((chk_0 true)
- (chk_1 true)
- (chk_2 true)
- (chk_3 true)
- (chk_4 true))

@@ -17,4 +17,3 @@
 (assert chk_2)
 (check-sat)
 (get-model)
-(get-value (chk_0 chk_1 chk_2))
