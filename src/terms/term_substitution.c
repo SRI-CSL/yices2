@@ -380,18 +380,21 @@ static bool pprod_degree_overflows(term_table_t *tbl, pprod_t *p, uint32_t n, te
 
 /*
  * Check whether term t is 0
- * - t is either an arithmetic or a bitvector term
+ * - t is an arithmetic, a bitvector, or a finite-field term
  */
 static bool term_is_zero(term_table_t *tbl, term_t t) {
   bvconst_term_t *c;
   uint32_t k;
 
-  assert(is_arithmetic_term(tbl, t) || is_bitvector_term(tbl, t));
+  assert(is_arithmetic_term(tbl, t) || is_bitvector_term(tbl, t) || is_finitefield_term(tbl, t));
 
   switch (term_kind(tbl, t)) {
   case ARITH_CONSTANT:
     assert(t == zero_term || q_is_nonzero(rational_term_desc(tbl, t)));;
     return t == zero_term;
+
+  case ARITH_FF_CONSTANT:
+    return q_is_zero(finitefield_term_desc(tbl, t));
 
   case BV64_CONSTANT:
     return bvconst64_term_desc(tbl, t)->value == (uint64_t) 0;
@@ -794,6 +797,16 @@ static term_t subst_arith_bineq(term_subst_t *subst, composite_term_t *d) {
   return mk_arith_eq(subst->mngr, t1, t2);
 }
 
+// (eq t1 t2): finite field
+static term_t subst_arith_ff_bineq(term_subst_t *subst, composite_term_t *d) {
+  term_t t1, t2;
+
+  assert(d->arity == 2);
+  t1 = get_subst(subst, d->arg[0]);
+  t2 = get_subst(subst, d->arg[1]);
+  return mk_arith_ff_eq(subst->mngr, t1, t2);
+}
+
 // (/ t1 t2)
 static term_t subst_arith_rdiv(term_subst_t *subst, composite_term_t *d) {
   term_t t1, t2;
@@ -1011,6 +1024,8 @@ static term_t subst_pprod(term_subst_t *subst, pprod_t *p, type_t tau) {
    */
   if (is_arithmetic_type(tau)) {
     result = mk_arith_pprod(subst->mngr, p, n, a);
+  } else if (is_ff_type(subst->terms->types, tau)) {
+    result = mk_arith_ff_pprod(subst->mngr, p, n, a, ff_type_size(subst->terms->types, tau));
   } else {
     nbits = bv_type_size(subst->terms->types, tau);
     if (nbits <= 64) {
@@ -1053,6 +1068,38 @@ static term_t subst_poly(term_subst_t *subst, polynomial_t *p) {
 
   // build the polynomial
   result = mk_arith_poly(subst->mngr, p, n, a);
+
+  free_istack_array(&subst->stack, a);
+
+  return result;
+}
+
+
+/*
+ * Finite-field polynomial
+ */
+static term_t subst_ff_poly(term_subst_t *subst, polynomial_t *p, type_t tau) {
+  term_t *a;
+  term_t result;
+  uint32_t i, n;
+
+  n = p->nterms;
+  a = alloc_istack_array(&subst->stack, n);
+
+  // skip the constant term if any
+  i = 0;
+  if (p->mono[0].var == const_idx) {
+    a[i] = const_idx;
+    i ++;
+  }
+
+  // rest of the terms in p
+  while (i < n) {
+    a[i] = get_subst(subst, p->mono[i].var);
+    i ++;
+  }
+
+  result = mk_arith_ff_poly(subst->mngr, p, n, a, ff_type_size(subst->terms->types, tau));
 
   free_istack_array(&subst->stack, a);
 
@@ -1216,6 +1263,22 @@ static term_t subst_composite(term_subst_t *subst, term_t t) {
     result = subst_arith_bineq(subst, arith_bineq_atom_desc(terms, t));
     break;
 
+  /*
+   * When yices_application applies a lambda term whose body contains a
+   * finite-field term, yices_application shall return the term that the API
+   * builds for the body with each parameter replaced by its argument.
+   * When yices_subst_term substitutes terms in a term that contains a
+   * finite-field term, yices_subst_term shall return the term that the API
+   * builds for that term with each variable replaced by its substitute.
+   */
+  case ARITH_FF_EQ_ATOM:
+    result = mk_arith_ff_term_eq0(subst->mngr, get_subst(subst, arith_ff_eq_arg(terms, t)));
+    break;
+
+  case ARITH_FF_BINEQ_ATOM:
+    result = subst_arith_ff_bineq(subst, arith_ff_bineq_atom_desc(terms, t));
+    break;
+
   case ARITH_RDIV:
     result = subst_arith_rdiv(subst, arith_rdiv_term_desc(terms, t));
     break;
@@ -1296,6 +1359,10 @@ static term_t subst_composite(term_subst_t *subst, term_t t) {
     result = subst_poly(subst, poly_term_desc(terms, t));
     break;
 
+  case ARITH_FF_POLY:
+    result = subst_ff_poly(subst, finitefield_poly_term_desc(terms, t), term_type(terms, t));
+    break;
+
   case BV64_POLY:
     result = subst_bvpoly64(subst, bvpoly64_term_desc(terms, t));
     break;
@@ -1336,6 +1403,7 @@ static term_t get_subst(term_subst_t *subst, term_t t) {
 
   switch (term_kind(terms, t)) {
   case ARITH_CONSTANT:
+  case ARITH_FF_CONSTANT:
   case BV64_CONSTANT:
   case BV_CONSTANT:
     result = t;
