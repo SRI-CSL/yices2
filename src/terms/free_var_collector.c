@@ -407,12 +407,12 @@ bool term_is_ground(fvar_collector_t *collect, term_t t) {
 
 
 /*
- * Filter for ptr_hmap: r is a pair <term, ptr>
+ * Filter for ptr_hmap: r is a pair <term index, ptr>
  * - r must be deleted if the term is dead
  * - aux is a pointer to the term table
  */
 static bool fvar_dead_hmap_pair(void *aux, const ptr_hmap_pair_t *r) {
-  return !live_term(aux, r->key);
+  return !live_term_idx(aux, r->key);
 }
 
 
