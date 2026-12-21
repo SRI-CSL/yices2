@@ -295,7 +295,7 @@ file contains CaDiCaL material. It carries no notice of its own. CaDiCaL's
 terms and its copyright notice are in section 3.7 below.
 
 The repository does not record which CaDiCaL release the diff was taken
-against, and its hunk offsets and context lines do not match CaDiCaL 3.0.0. No
+against, and its hunk offsets and context lines do not match CaDiCaL 3.1.0. No
 part of the Yices build applies it, and nothing in it is compiled into the
 distributed binaries.
 
@@ -585,18 +585,18 @@ the executables. No CUDD shared library is needed at run time.
 
 3.7 CaDiCaL
 
-CaDiCaL version 3.0.0, distributed by its authors under the following terms.
+CaDiCaL version 3.1.0, distributed by its authors under the following terms.
 
   MIT License
 
   Copyright (c) 2016-2021 Armin Biere, Johannes Kepler University Linz, Austria
   Copyright (c) 2020-2021 Mathias Fleury, Johannes Kepler University Linz, Austria
   Copyright (c) 2020-2021 Nils Froleyks, Johannes Kepler University Linz, Austria
-  Copyright (c) 2022-2025 Katalin Fazekas, Vienna University of Technology, Austria
-  Copyright (c) 2021-2025 Armin Biere, University of Freiburg, Germany
-  Copyright (c) 2021-2025 Mathias Fleury, University of Freiburg, Germany
-  Copyright (c) 2023-2025 Florian Pollitt, University of Freiburg, Germany
-  Copyright (c) 2024-2024 Tobias Faller, University of Freiburg, Germany
+  Copyright (c) 2022-2026 Katalin Fazekas, Vienna University of Technology, Austria
+  Copyright (c) 2021-2026 Armin Biere, University of Freiburg, Germany
+  Copyright (c) 2021-2026 Mathias Fleury, University of Freiburg, Germany
+  Copyright (c) 2023-2026 Florian Pollitt, University of Freiburg, Germany
+  Copyright (c) 2024-2026 Tobias Faller, University of Freiburg, Germany
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -617,7 +617,7 @@ CaDiCaL version 3.0.0, distributed by its authors under the following terms.
   SOFTWARE.
 
 CaDiCaL's archive also contains a Craig interpolation tracer, contributed
-separately and carrying its own notice. In CaDiCaL 3.0.0 the tracer is
+separately and carrying its own notice. In CaDiCaL 3.1.0 the tracer is
 contrib/craigtracer.cpp and contrib/craigtracer.hpp, and both are offered
 under the MIT license or the Apache License version 2.0, at the recipient's
 option. The notice they carry is:
@@ -892,7 +892,7 @@ Section 5. Component and version record
 ---------------------------------------
 
 The fixed component versions given above are GMP 6.3.0, CUDD 3.0.0 and CaDiCaL
-3.0.0. LibPoly, Kissat and CryptoMiniSat are also fixed for this release, by
+3.1.0. LibPoly, Kissat and CryptoMiniSat are also fixed for this release, by
 source revision rather than by a version number, and this file does not give
 those revisions.
 

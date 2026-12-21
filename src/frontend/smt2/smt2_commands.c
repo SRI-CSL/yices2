@@ -422,10 +422,10 @@ static void smt2_pop_type_names(smt2_name_stack_t *s, uint32_t ptr) {
  * Remove names on top of the stack and remove them from the macro name table
  * - ptr = new top: names[0 ... ptr - 1] are kept
  *
- * NOTE: we can't delete the type_macro. We just remove the mapping
- * name -> macro id. If we remove type_constructor, then we'll delete
- * all instances of that constructor from the type table, but that's
- * not safe unless we remove all terms that have such a type.
+ * NOTE: only the mapping name -> macro id is removed. The macro itself
+ * is not deleted: it stays in the macro table until the type table is
+ * reset. As a result, the GC keeps the body and the parameters of a
+ * popped define-sort macro.
  */
 static void smt2_pop_macro_names(smt2_name_stack_t *s, uint32_t ptr) {
   char *name;
@@ -2832,9 +2832,17 @@ static smt_status_t check_sat_with_assumptions(smt2_globals_t *g, const param_t 
    * check-with-model. This avoids the labels of the term-assumption path.
    *
    * We keep the term-assumption path for non-literals (e.g., named formulas)
-   * and when unsat assumptions are requested (core extraction needed).
+   * and when unsat assumptions or an unsat core are requested. MCSAT computes
+   * a core only with check-with-model: the term-assumption path labels each
+   * assumption and takes the core from the labels in the model interpolant.
+   * This shortcut has no labels, so it does not build a core.
+   *
+   * While the context of `yices_smt2` uses MCSAT, `:produce-unsat-cores` is true,
+   * and the last `check-sat` returned unsat, when `yices_smt2` receives
+   * `get-unsat-core`, `yices_smt2` shall print a list of named assertions that is
+   * unsatisfiable together with the unnamed assertions.
    */
-  if (g->ctx->mcsat != NULL && !g->produce_unsat_assumptions) {
+  if (g->ctx->mcsat != NULL && !g->produce_unsat_assumptions && !g->produce_unsat_cores) {
     init_ivector(&vars, a->assumptions.size);
     init_ivector(&values, a->assumptions.size);
     literals_only = true;
@@ -5903,6 +5911,15 @@ static void aval2param_val(smt2_globals_t *g, aval_t avalue, param_val_t *param_
 
   case ATTR_STRING:
   case ATTR_BV:
+    // If the value of a `:yices-*` option in `set-option` is a string or a
+    // bit-vector constant, then `yices_smt2` shall print an `(error ...)` line for
+    // that `set-option` command.
+    // If the value of a `:yices-*` option in `set-option` is a string or a
+    // bit-vector constant, then `yices_smt2` shall keep the previous value of that
+    // option.
+    param_val->tag = PARAM_VAL_ERROR;
+    break;
+
   case ATTR_LIST: {
     if (is_good_var_list(g, avalue)) {
       // the option handler decides what to do with the terms
@@ -6911,8 +6928,11 @@ void smt2_pop(uint32_t n) {
         check_stack(g);
 
         // call the garbage collector
+        // While `:yices-mcsat-var-order` holds a term, when a `pop` command
+        // removes the declaration of that term, `yices_smt2` shall keep that
+        // term in `:yices-mcsat-var-order`.
         if (g->term_names.deletions > 1000) {
-          yices_garbage_collect(NULL, 0, NULL, 0, true);
+          yices_garbage_collect(g->var_order.data, g->var_order.size, NULL, 0, true);
           g->term_names.deletions = 0;
         }
 

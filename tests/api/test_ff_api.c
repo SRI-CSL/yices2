@@ -324,6 +324,132 @@ static void test_ff_model_values_reduced(void) {
   mpz_clear(p);
 }
 
+/*
+ * When yices_application applies a lambda term whose body contains a
+ * finite-field term, yices_application shall return the term that the API
+ * builds for the body with each parameter replaced by its argument.
+ *
+ * When yices_subst_term substitutes terms in a term that contains a
+ * finite-field term, yices_subst_term shall return the term that the API
+ * builds for that term with each variable replaced by its substitute.
+ */
+static term_t ff_unary(int op, term_t a) {
+  switch (op) {
+  case 0: return yices_ff_neg(a);
+  case 1: return yices_ff_square(a);
+  case 2: return yices_ff_eq0_atom(a);
+  default: return yices_ff_neq0_atom(a);
+  }
+}
+
+static term_t ff_binary(int op, term_t a, term_t b) {
+  switch (op) {
+  case 0: return yices_ff_add(a, b);
+  case 1: return yices_ff_sub(a, b);
+  case 2: return yices_ff_mul(a, b);
+  case 3: return yices_ff_eq_atom(a, b);
+  default: return yices_ff_neq_atom(a, b);
+  }
+}
+
+static void test_ff_application_and_subst(void) {
+  mpz_t p, v;
+  type_t tau;
+  term_t arg[4], x, y, body, lam, app, sub, expected, three, y2;
+  term_t params[2], vars[2], vals[2];
+  int op, k, i;
+
+  mpz_init_set_si(p, 17);
+  mpz_init(v);
+  tau = yices_ff_type(p);
+  check(tau != NULL_TYPE, "yices_ff_type(17) failed");
+
+  // 0 is the zero of the field; the others are nonzero
+  for (i = 0; i < 4; i++) {
+    static const long c[4] = {0, 5, 7, 16};
+    mpz_set_si(v, c[i]);
+    arg[i] = yices_ff_const(v, p);
+    check(arg[i] != NULL_TERM, "yices_ff_const failed");
+  }
+
+  x = yices_new_variable(tau);
+  y = yices_new_variable(tau);
+  params[0] = x;
+  params[1] = y;
+
+  for (op = 0; op < 4; op++) {
+    for (k = 0; k < 4; k++) {
+      body = ff_unary(op, x);
+      check(body != NULL_TERM, "unary ff body failed");
+      lam = yices_lambda(1, params, body);
+      check(lam != NULL_TERM, "unary ff lambda failed");
+      app = yices_application1(lam, arg[k]);
+      check(app != NULL_TERM, "yices_application1 failed on an ff body");
+      expected = ff_unary(op, arg[k]);
+      check(app == expected, "yices_application1 differs from the direct ff term");
+
+      vars[0] = x;
+      vals[0] = arg[k];
+      sub = yices_subst_term(1, vars, vals, body);
+      check(sub == expected, "yices_subst_term differs on a unary ff term");
+    }
+  }
+
+  for (op = 0; op < 5; op++) {
+    for (k = 0; k < 4; k++) {
+      for (i = 0; i < 4; i++) {
+        body = ff_binary(op, x, y);
+        check(body != NULL_TERM, "binary ff body failed");
+        lam = yices_lambda(2, params, body);
+        check(lam != NULL_TERM, "binary ff lambda failed");
+        app = yices_application2(lam, arg[k], arg[i]);
+        check(app != NULL_TERM, "yices_application2 failed on an ff body");
+        expected = ff_binary(op, arg[k], arg[i]);
+        check(app == expected, "yices_application2 differs from the direct ff term");
+
+        vars[0] = x;
+        vars[1] = y;
+        vals[0] = arg[k];
+        vals[1] = arg[i];
+        sub = yices_subst_term(2, vars, vals, body);
+        check(sub == expected, "yices_subst_term differs on a binary ff term");
+      }
+    }
+  }
+
+  // A polynomial with a constant term and a coefficient other than 1: 3*x + 5
+  mpz_set_si(v, 3);
+  three = yices_ff_const(v, p);
+  check(three != NULL_TERM, "yices_ff_const(3) failed");
+  body = yices_ff_add(yices_ff_mul(three, x), arg[1]);
+  check(body != NULL_TERM, "3*x + 5 failed");
+  lam = yices_lambda(1, params, body);
+  check(lam != NULL_TERM, "3*x + 5 lambda failed");
+  for (k = 0; k < 4; k++) {
+    app = yices_application1(lam, arg[k]);
+    expected = yices_ff_add(yices_ff_mul(three, arg[k]), arg[1]);
+    check(app == expected, "yices_application1 differs on 3*x + 5");
+    vars[0] = x;
+    vals[0] = arg[k];
+    sub = yices_subst_term(1, vars, vals, body);
+    check(sub == expected, "yices_subst_term differs on 3*x + 5");
+  }
+
+  // A substitute that is not a constant: x := y*y in 3*x + 5
+  y2 = yices_ff_mul(y, y);
+  check(y2 != NULL_TERM, "y*y failed");
+  app = yices_application1(lam, y2);
+  expected = yices_ff_add(yices_ff_mul(three, y2), arg[1]);
+  check(app == expected, "yices_application1 differs on 3*(y*y) + 5");
+  vars[0] = x;
+  vals[0] = y2;
+  sub = yices_subst_term(1, vars, vals, body);
+  check(sub == expected, "yices_subst_term differs on 3*(y*y) + 5");
+
+  mpz_clear(v);
+  mpz_clear(p);
+}
+
 int main(void) {
   yices_init();
 
@@ -331,6 +457,7 @@ int main(void) {
   test_ff_term_builders_and_deconstruction();
   test_ff_model_accessors();
   test_ff_model_values_reduced();
+  test_ff_application_and_subst();
 
   yices_exit();
   return 0;
