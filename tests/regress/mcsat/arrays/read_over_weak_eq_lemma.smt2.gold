@@ -1,4 +1,12 @@
 sat
+((define-fun a () (Array I E) (store (store ((as const (Array I E)) (as @const_5 E)) (as @const_3 I) (as @const_1 E)) (as @const_2 I) (as @const_8 E)))
+ (define-fun b () (Array I E) (store (store ((as const (Array I E)) (as @const_5 E)) (as @const_2 I) (as @const_1 E)) (as @const_3 I) (as @const_1 E)))
+ (define-fun i () I (as @const_3 I))
+ (define-fun j () I (as @const_2 I))
+ (define-fun v () E (as @const_1 E))
+ (define-fun w () E (as @const_1 E))
+ (define-fun u () E (as @const_1 E))
+ (define-fun x () Bool false))
 ((chk_0 true)
  (chk_1 true)
  (chk_2 true)

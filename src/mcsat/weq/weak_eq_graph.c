@@ -117,8 +117,9 @@ void weq_graph_assert_generated_equality_sensitive(weq_graph_t* weq, const char*
 #endif
 
 /*
- * When the MCSAT solver returns sat, the model shall evaluate each
- * assertion of the context to true.
+ * When the MCSAT solver returns sat, `yices_smt2` shall print, for
+ * `get-model`, a model under which each assertion of the context is
+ * true.
  * One class of the eq graph can hold an Int array and a Real array. Thus
  * lhs and rhs can have two compatible types, for example Int and Real. For
  * two function types, the sensitivity test uses their super type.
@@ -1291,8 +1292,9 @@ bool weq_graph_array_read_over_write_check(weq_graph_t* weq, ivector_t* conflict
       type_t t_j_type = term_type(terms, t_j);
       composite_term_t* e_j_desc = app_term_desc(terms, t_j);
       /*
-       * When the MCSAT solver returns sat, the model shall evaluate each
-       * assertion of the context to true.
+       * When the MCSAT solver returns sat, `yices_smt2` shall print, for
+       * `get-model`, a model under which each assertion of the context is
+       * true.
        * One class of the eq graph can hold an Int array and a Real array.
        * Thus t_i and t_j can have two compatible types, for example Int and Real.
        */
@@ -1534,8 +1536,9 @@ void filter_array_terms(const weq_graph_t* weq,
  * has the value of a term in the array_terms vector.
  * Moreover, we filter terms that don't have values assigned in the trail.
  *
- * When the MCSAT solver returns sat, the model shall evaluate each
- * assertion of the context to true.
+ * When the MCSAT solver returns sat, `yices_smt2` shall print, for
+ * `get-model`, a model under which each assertion of the context is
+ * true.
  * A select can read an array that is not an array term, for example an
  * array that is only an argument of a function. When that array has the
  * value of an array term, the array check and the model graph need the

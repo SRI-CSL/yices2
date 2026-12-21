@@ -1,4 +1,4 @@
-; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
 ; In the MCSAT trail, v2_0 and v2_4 have the same value. The read-over-write check skipped a select on v2_4,
 ; because v2_4 is only an argument of f2. The gold model was checked with z3.
 (set-option :produce-models true)

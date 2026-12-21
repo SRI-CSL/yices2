@@ -1,5 +1,5 @@
 ; When the MCSAT solver returns sat, the model shall give different values to two array terms that an asserted disequality or a false equality atom in the MCSAT trail separates.
-; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
 (set-option :produce-models true)
 (set-logic QF_AX)
 (declare-sort I 0)
@@ -16,4 +16,5 @@
 (define-fun chk_2 () Bool (not (= a e)))
 (assert chk_2)
 (check-sat)
+(get-model)
 (get-value (chk_0 chk_1 chk_2))

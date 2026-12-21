@@ -1,4 +1,24 @@
 sat
+((define-fun
+   m
+   ()
+   (Array Int (Array Int Int))
+   (store (store ((as const (Array Int (Array Int Int))) ((as const (Array Int Int)) 1)) (- 1) (store ((as const (Array Int Int)) 4) 0 6)) 0
+          (store (store ((as const (Array Int Int)) 3) 0 0) (- 1) (- 1))))
+ (define-fun
+   mp
+   ()
+   (Array Int (Array Int Int))
+   (store (store ((as const (Array Int (Array Int Int))) ((as const (Array Int Int)) 1)) (- 1) (store ((as const (Array Int Int)) 4) 0 0)) 0
+          (store (store ((as const (Array Int Int)) 3) 0 0) (- 1) (- 1))))
+ (define-fun valid () (Array Int Int) (store ((as const (Array Int Int)) 8) (- 1) (- 1)))
+ (define-fun len () (Array Int Int) (store ((as const (Array Int Int)) 7) (- 1) 5))
+ (define-fun x () Int 0)
+ (define-fun xo () Int 0)
+ (define-fun y () Int 0)
+ (define-fun yo () Int (- 1))
+ (define-fun c () Int (- 1))
+ (define-fun co () Int 0))
 ((chk_0 true)
  (chk_1 true)
  (chk_2 true)

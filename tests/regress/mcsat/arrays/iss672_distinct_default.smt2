@@ -1,4 +1,4 @@
-; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
 ; The diff witness mcsat_diff_23_0 has no points and takes the default function of its type. The
 ; model gave v2_4 the same value. The gold model was checked with z3.
 (set-option :produce-models true)

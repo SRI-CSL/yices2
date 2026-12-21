@@ -1,4 +1,4 @@
-; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
 (set-option :produce-models true)
 (set-info :source |fuzzsmt|)
 (set-info :smt-lib-version 2.0)
@@ -923,4 +923,5 @@ e906
 (assert chk_0)
 
 (check-sat)
+(get-model)
 (get-value (chk_0))

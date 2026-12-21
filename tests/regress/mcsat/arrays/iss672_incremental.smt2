@@ -1,4 +1,4 @@
-; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
 (set-option :produce-models true)
 (set-logic QF_AX)
 (declare-sort I 0)
@@ -16,6 +16,7 @@
 (define-fun chk_1 () Bool (not (= (select a i) (select b i))))
 (assert chk_1)
 (check-sat)
+(get-model)
 (get-value (chk_0 chk_1))
 (pop 1)
 (push 1)
@@ -24,5 +25,6 @@
 (assert chk_2)
 (assert chk_3)
 (check-sat)
+(get-model)
 (get-value (chk_0 chk_2 chk_3))
 (pop 1)

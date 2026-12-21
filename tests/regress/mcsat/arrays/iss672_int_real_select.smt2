@@ -1,4 +1,4 @@
-; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
 ; v5_0 is an Int array and v6_0 is a Real array. The UF plugin can put the two arrays in one class of the eq
 ; graph. The read-over-write check of the weq graph then skipped each pair of an Int select and a Real select.
 ; Thus the model made chk_2 false. z3 accepts the gold model.

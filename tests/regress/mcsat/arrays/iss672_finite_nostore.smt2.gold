@@ -1,4 +1,10 @@
 sat
+((define-fun a0 () (Array Bool Bool) ((as const (Array Bool Bool)) true))
+ (define-fun a1 () (Array Bool Bool) ((as const (Array Bool Bool)) false))
+ (define-fun a2 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) true true))
+ (define-fun a3 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) false true))
+ (define-fun a4 () (Array Bool Bool) (store ((as const (Array Bool Bool)) false) true true))
+ (define-fun a5 () (Array Bool Bool) ((as const (Array Bool Bool)) false)))
 ((chk_0 true)
  (chk_1 true)
  (chk_2 true)

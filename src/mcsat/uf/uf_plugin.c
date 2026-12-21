@@ -2804,8 +2804,9 @@ value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t 
   } else {
     f_value = make_fresh_function(&builder->maker, fun_type);
   }
-  // When the MCSAT solver returns sat, the model shall evaluate each
-  // assertion of the context to true.
+  // When the MCSAT solver returns sat, `yices_smt2` shall print, for
+  // `get-model`, a model under which each assertion of the context is
+  // true.
   //
   // When the type has no fresh function left, the base is any function of
   // the type. The updates below still give the array its points.
@@ -2874,8 +2875,9 @@ value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t 
   if (points.size == 0 && type_card_is_exact(types, fun_type)) {
     f_value = uf_model_builder_distinct_value(builder, t, function_id, fun_type);
   } else {
-    // When the MCSAT solver returns sat, the model shall evaluate each
-    // assertion of the context to true.
+    // When the MCSAT solver returns sat, `yices_smt2` shall print, for
+    // `get-model`, a model under which each assertion of the context is
+    // true.
     //
     // The value of t can be the index of an outer array, so it must be the
     // object that the evaluator compares with the other values of t: one
@@ -3006,8 +3008,9 @@ void uf_model_builder_pick_distinct_values(uf_model_builder_t* builder, type_t t
   delete_int_hmap(&count);
 }
 
-// When the MCSAT solver returns sat, the model shall evaluate each
-// assertion of the context to true.
+// When the MCSAT solver returns sat, `yices_smt2` shall print, for
+// `get-model`, a model under which each assertion of the context is
+// true.
 //
 // Term t has no points, so its value is the base of its component, or a
 // fresh function, or a default function. Another function id of the same
@@ -3495,8 +3498,9 @@ void uf_plugin_build_model(plugin_t* plugin, model_t* model) {
   uint32_t i;
   const ivector_t* trail_elements = &trail->elements;
 
-  // When the MCSAT solver returns sat, the model shall evaluate each
-  // assertion of the context to true.
+  // When the MCSAT solver returns sat, `yices_smt2` shall print, for
+  // `get-model`, a model under which each assertion of the context is
+  // true.
   //
   // With update terms, the array values must follow the weak equivalence
   // graph, so that each store equality holds in the model.

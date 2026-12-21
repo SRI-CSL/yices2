@@ -1,4 +1,4 @@
-; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
 ; The frontend evaluates the assertions in a default model first. chk_1 compares two stores whose inner store value becomes canonical during the normalization.
 (set-option :produce-models true)
 (set-logic ALL)

@@ -1,4 +1,4 @@
-; When the MCSAT solver returns sat, the model shall evaluate each assertion of the context to true.
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
 ; When the MCSAT solver returns sat, the model shall evaluate each select term that has a value in the MCSAT trail to that trail value.
 ; Six arrays of a type with four values and no store: the model builder has no fresh base value for some of them.
 (set-option :produce-models true)
@@ -34,4 +34,5 @@
 (define-fun chk_11 () Bool (not (select a5 false)))
 (assert chk_11)
 (check-sat)
+(get-model)
 (get-value (chk_0 chk_1 chk_2 chk_3 chk_4 chk_5 chk_6 chk_7 chk_8 chk_9 chk_10 chk_11))
