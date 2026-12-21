@@ -238,6 +238,41 @@ void ff_plugin_process_fully_assigned_constraint(ff_plugin_t* ff, trail_token_t*
   }
 }
 
+/*
+ * Check whether the variable database has a variable of the finite field of lp_data
+ */
+static
+bool ff_plugin_lp_data_in_use(const ff_plugin_t *ff) {
+  const variable_db_t *var_db = ff->ctx->var_db;
+  bool in_use = false;
+  mpz_t order;
+
+  mpz_init(order);
+  for (variable_t x = 1; x < var_db->variable_to_term_map.size && !in_use; ++ x) {
+    if (variable_db_is_variable(var_db, x, false) && variable_db_is_finitefield(var_db, x)) {
+      type_t tau = term_type(ff->ctx->terms, variable_db_get_term(var_db, x));
+      q_get_mpz(ff_type_size(ff->ctx->types, tau), order);
+      in_use = lp_data_is_order(ff->lp_data, order);
+    }
+  }
+  mpz_clear(order);
+
+  return in_use;
+}
+
+/*
+ * Delete lp_data, the constraint db and the feasible-set db
+ */
+static
+void ff_plugin_delete_lp_data(ff_plugin_t *ff) {
+  ff_feasible_set_db_delete(ff->feasible_set_db);
+  poly_constraint_db_delete(ff->constraint_db);
+  lp_data_delete(ff->lp_data);
+  ff->feasible_set_db = NULL;
+  ff->constraint_db = NULL;
+  ff->lp_data = NULL;
+}
+
 static
 void ff_plugin_set_lp_data(ff_plugin_t *ff, term_t t) {
   type_t tau = term_type(ff->ctx->terms, t);
@@ -248,11 +283,24 @@ void ff_plugin_set_lp_data(ff_plugin_t *ff, term_t t) {
   const rational_t *order_q = ff_type_size(ff->ctx->types, tau);
   q_get_mpz(order_q, order);
 
+  /*
+   * While the FF plugin has a finite field and no MCSAT variable of that
+   * finite field exists, when the FF plugin receives a term over another
+   * finite field, the FF plugin shall solve the constraints of that term in
+   * the finite field of that term.
+   */
+  if (ff->lp_data && !lp_data_is_order(ff->lp_data, order) && !ff_plugin_lp_data_in_use(ff)) {
+    ff_plugin_delete_lp_data(ff);
+  }
+
   if (ff->lp_data) {
     assert(ff->constraint_db);
     if (!lp_data_is_order(ff->lp_data, order)) {
-      // currently only one finite field type is supported in MCSat
-      // an error is reported when two different finite field types are presented
+      /*
+       * While an MCSAT variable of the finite field of the FF plugin exists,
+       * if the FF plugin receives a term over another finite field, then the
+       * FF plugin shall raise the MCSAT unsupported-theory exception.
+       */
       longjmp(*ff->ctx->exception, MCSAT_EXCEPTION_UNSUPPORTED_THEORY);
     }
   } else {
