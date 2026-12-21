@@ -992,6 +992,16 @@ bool uf_plugin_pick_active_function_id(uf_plugin_t* uf, term_t t, type_t tau, co
   return false;
 }
 
+/** True if a term holds the function id value in the current trail. */
+static
+bool uf_plugin_function_id_is_held(const uf_plugin_t* uf, const mcsat_value_t* value) {
+  eq_node_id_t value_node;
+
+  value_node = eq_graph_value_id_if_exists(&uf->eq_graph, value);
+  return value_node != eq_node_null &&
+    eq_graph_function_value_rep(&uf->eq_graph, value_node) != NULL_TERM;
+}
+
 static
 bool uf_plugin_cached_function_id_is_allowed(uf_plugin_t* uf, term_t t, const pvector_t* forbidden,
                                              const mcsat_value_t* candidate) {
@@ -1010,6 +1020,15 @@ bool uf_plugin_cached_function_id_is_allowed(uf_plugin_t* uf, term_t t, const pv
   tau = term_type(uf->ctx->terms, t);
   key = uf_function_type_key(uf, tau);
   if (!uf_plugin_function_id_is_term_compatible(uf, t, key, id)) {
+    return false;
+  }
+
+  // When the UF plugin decides the value of a function term whose type is not equality sensitive,
+  // the UF plugin shall pick a function id that no function term holds in the current trail.
+  // A shared id merges two classes in the equality graph, and an explanation of that merge needs
+  // an equality atom of a type that is not equality sensitive.
+  if (!mcsat_branch_type_is_equality_sensitive(uf->ctx, key) &&
+      uf_plugin_function_id_is_held(uf, candidate)) {
     return false;
   }
 
