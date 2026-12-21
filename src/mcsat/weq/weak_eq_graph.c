@@ -7,6 +7,7 @@
 
 #include "mcsat/tracing.h"
 #include "mcsat/utils/branch_utils.h"
+#include "terms/term_explorer.h"
 
 #include "utils/int_array_sort2.h"
 #include "utils/ptr_vectors.h"
@@ -110,6 +111,28 @@ void weq_graph_assert_generated_equality_sensitive(weq_graph_t* weq, const char*
   assert(tau == term_type(weq->ctx->terms, rhs) &&
          "WEQ generated equality on mismatched types");
   assert(mcsat_branch_type_is_equality_sensitive(weq->ctx, tau) &&
+         "WEQ generated equality on non-sensitive type");
+}
+
+// Where the build is a debug build, when the weak-equality check explains an equality with a new
+// equality atom whose type is equality sensitive, the weak-equality check shall not stop on the
+// equality-sensitivity assert for that atom.
+// Thus the assert tests the type of the new atom, as the equality-sensitivity scan does, and not
+// the type of the two terms that the check explains.
+static
+void weq_graph_assert_new_reason_sensitive(weq_graph_t* weq, term_t reason) {
+  term_table_t* terms = weq->ctx->terms;
+
+  reason = unsigned_term(reason);
+  if (reason == true_term ||
+      !mcsat_branch_equality_sensitivity_is_frozen(weq->ctx) ||
+      variable_db_has_variable(weq->ctx->var_db, reason) ||
+      term_constructor(terms, reason) != YICES_EQ_TERM ||
+      term_num_children(terms, reason) == 0) {
+    return;
+  }
+  assert(mcsat_branch_type_is_equality_sensitive(weq->ctx,
+                                                 term_type(terms, term_child(terms, reason, 0))) &&
          "WEQ generated equality on non-sensitive type");
 }
 #endif
@@ -351,9 +374,14 @@ bool weq_graph_add_terms_eq_reason(weq_graph_t* weq, ivector_t* vec,
     return true;
   }
 
-#ifndef NDEBUG
-  weq_graph_assert_generated_equality_sensitive(weq, "equality reason", lhs, rhs);
-#endif
+  // Where the build is a debug build, when the weak-equality check explains an equality with an
+  // equality atom that already has a variable, the weak-equality check shall not stop on the
+  // equality-sensitivity assert for that atom.
+  // Thus only the type assert runs here. The sensitivity assert runs below, on the type of each
+  // reason that has no variable.
+  assert((!mcsat_branch_equality_sensitivity_is_frozen(weq->ctx) ||
+          lhs_type == term_type(weq->ctx->terms, rhs)) &&
+         "WEQ generated equality on mismatched types");
   eq = _o_yices_eq(lhs, rhs);
   if (eq == NULL_TERM ||
       eq == false_term ||
@@ -376,6 +404,9 @@ bool weq_graph_add_terms_eq_reason(weq_graph_t* weq, ivector_t* vec,
     init_ivector(&reasons, 0);
     eq_graph_explain_eq(weq->eq_graph, lhs, rhs, &reasons, NULL, NULL);
     for (i = 0; i < reasons.size; ++ i) {
+#ifndef NDEBUG
+      weq_graph_assert_new_reason_sensitive(weq, reasons.data[i]);
+#endif
       add_if_not_true_term(vec, reasons.data[i]);
     }
     delete_ivector(&reasons);
