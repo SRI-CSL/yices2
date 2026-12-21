@@ -2517,6 +2517,10 @@ typedef struct {
   int_hmap2_t weq_base;
   // Map: (weak-i root term, index map key) -> fresh element value
   int_hmap2_t weq_fresh;
+  // Map: exact function type -> 1 while its distinct value step runs, 2 after
+  int_hmap_t distinct_state;
+  // Function terms with no points that wait for the step of their type
+  ivector_t distinct_pending;
 } uf_model_builder_t;
 
 static
@@ -2534,10 +2538,14 @@ void uf_model_builder_construct(uf_model_builder_t* builder, uf_plugin_t* uf, va
   init_ivector(&builder->weq_updates, 0);
   init_int_hmap2(&builder->weq_base, 0);
   init_int_hmap2(&builder->weq_fresh, 0);
+  init_int_hmap(&builder->distinct_state, 0);
+  init_ivector(&builder->distinct_pending, 0);
 }
 
 static
 void uf_model_builder_destruct(uf_model_builder_t* builder) {
+  delete_ivector(&builder->distinct_pending);
+  delete_int_hmap(&builder->distinct_state);
   delete_int_hmap2(&builder->weq_fresh);
   delete_int_hmap2(&builder->weq_base);
   delete_ivector(&builder->weq_updates);
@@ -2754,6 +2762,10 @@ value_t uf_model_builder_mk_function(uf_model_builder_t* builder, type_t tau, va
 }
 
 static
+value_t uf_model_builder_distinct_value(uf_model_builder_t* builder, term_t t,
+                                        int32_t function_id, type_t tau);
+
+static
 value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t t) {
   uint32_t i;
   int32_t function_id;
@@ -2859,18 +2871,22 @@ value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t 
     }
   }
 
-  // When the MCSAT solver returns sat, the model shall evaluate each
-  // assertion of the context to true.
-  //
-  // The value of t can be the index of an outer array, so it must be the
-  // object that the evaluator compares with the other values of t: one
-  // vtbl_mk_function call gives that object.
-  f_value = uf_model_builder_mk_function(builder, fun_type, f_value, &points);
+  if (points.size == 0 && type_card_is_exact(types, fun_type)) {
+    f_value = uf_model_builder_distinct_value(builder, t, function_id, fun_type);
+  } else {
+    // When the MCSAT solver returns sat, the model shall evaluate each
+    // assertion of the context to true.
+    //
+    // The value of t can be the index of an outer array, so it must be the
+    // object that the evaluator compares with the other values of t: one
+    // vtbl_mk_function call gives that object.
+    f_value = uf_model_builder_mk_function(builder, fun_type, f_value, &points);
 
-  // Re-fetch: the recursive calls above may have inserted new entries into
-  // builder->function_value and triggered int_hmap_extend, which invalidates
-  // any int_hmap_pair_t* obtained before recursion.
-  int_hmap2_get(&builder->function_value, function_id, fun_type, &new_record)->val = f_value;
+    // Re-fetch: the recursive calls above may have inserted new entries into
+    // builder->function_value and triggered int_hmap_extend, which invalidates
+    // any int_hmap_pair_t* obtained before recursion.
+    int_hmap2_get(&builder->function_value, function_id, fun_type, &new_record)->val = f_value;
+  }
 
   delete_ivector(&points);
   delete_ivector(&arguments);
@@ -2884,6 +2900,140 @@ value_t uf_model_builder_get_term_value(uf_model_builder_t* builder, term_t t) {
   }
 
   return uf_plugin_get_term_value(builder->uf, builder->vtbl, t);
+}
+
+// Build the value of each function term of type tau in the trail. The
+// store terms count too, because a store term can have a function id of
+// its own.
+static
+void uf_model_builder_build_type(uf_model_builder_t* builder, type_t tau) {
+  term_table_t* terms = builder->uf->ctx->terms;
+  variable_db_t* var_db = builder->uf->ctx->var_db;
+  const ivector_t* trail_elements = &builder->uf->ctx->trail->elements;
+  uint32_t i;
+
+  for (i = 0; i < trail_elements->size; ++ i) {
+    term_t x_term = variable_db_get_term(var_db, trail_elements->data[i]);
+    if (x_term != NULL_TERM && term_type(terms, x_term) == tau) {
+      uf_model_builder_get_function_value(builder, x_term);
+    }
+  }
+}
+
+// The weak equivalence root of the term that represents function_id, or
+// NULL_TERM.
+static
+term_t uf_model_builder_id_root(uf_model_builder_t* builder, int32_t function_id) {
+  int_hmap_pair_t* term_of_id = int_hmap_find(&builder->function_term, function_id);
+  if (term_of_id == NULL) {
+    return NULL_TERM;  // LCOV_EXCL_LINE - each built function id has a term
+  }
+  return weq_graph_get_root_term(&builder->uf->weq_graph, term_of_id->val);
+}
+
+// Add one to the count of key k in map.
+static
+void uf_model_builder_count(int_hmap_t* map, int32_t k) {
+  int_hmap_pair_t* p = int_hmap_get(map, k);
+  p->val = p->val < 0 ? 1 : p->val + 1;
+}
+
+// Give each pending term of type tau a value that no other function id of
+// tau has. A term keeps its value when that value is unique, when the type
+// has no unused value left, or when another function id of tau has the same
+// weak equivalence root: the store terms of that component get their values
+// from the same base.
+static
+void uf_model_builder_pick_distinct_values(uf_model_builder_t* builder, type_t tau) {
+  uf_plugin_t* uf = builder->uf;
+  term_table_t* terms = uf->ctx->terms;
+  value_table_t* vtbl = builder->vtbl;
+  int_hmap2_t* values = &builder->function_value;
+  ivector_t* pending = &builder->distinct_pending;
+  int_hmap_t count, roots;
+  uint32_t i, j, k, card;
+
+  init_int_hmap(&count, 0);
+  init_int_hmap(&roots, 0);
+  for (i = 0; i < values->size; ++ i) {
+    int_hmap2_rec_t* r = values->data + i;
+    if (r->k0 >= 0 && r->k1 == tau && r->val >= 0) {
+      uf_model_builder_count(&count, r->val);
+      term_t root = uf_model_builder_id_root(builder, r->k0);
+      if (root != NULL_TERM) {
+        uf_model_builder_count(&roots, root);
+      }
+    }
+  }
+
+  card = type_card(terms->types, tau);
+  j = 0;
+  for (i = 0; i < pending->size; ++ i) {
+    term_t t = pending->data[i];
+    int32_t function_id;
+    if (term_type(terms, t) != tau) {
+      pending->data[j ++] = t;
+      continue;
+    }
+    if (!uf_plugin_get_function_id(uf, t, &function_id)) {
+      continue;  // LCOV_EXCL_LINE - the caller found the id of t
+    }
+    int_hmap2_rec_t* r = int_hmap2_find(values, function_id, tau);
+    assert(r != NULL && r->val >= 0);
+    if (int_hmap_find(&count, r->val)->val <= 1) {
+      continue;
+    }
+    term_t root = uf_model_builder_id_root(builder, function_id);
+    if (root != NULL_TERM && int_hmap_find(&roots, root)->val > 1) {
+      continue;
+    }
+    value_t v = make_fresh_function(&builder->maker, tau);
+    for (k = 0; v == null_value && k < card; ++ k) {
+      value_t object = vtbl_gen_object(vtbl, tau, k);
+      if (int_hmap_find(&count, object) == NULL) {
+        v = object;
+      }
+    }
+    if (v != null_value) {
+      int_hmap_find(&count, r->val)->val --;
+      uf_model_builder_count(&count, v);
+      r->val = v;
+    }
+  }
+  ivector_shrink(pending, j);
+
+  delete_int_hmap(&roots);
+  delete_int_hmap(&count);
+}
+
+// When the MCSAT solver returns sat, the model shall evaluate each
+// assertion of the context to true.
+//
+// Term t has no points, so its value is the base of its component, or a
+// fresh function, or a default function. Another function id of the same
+// type can end with that value, and two function ids are two different
+// values in the trail. Thus, the first time a term of an exact type has
+// no points, build all the function terms of that type, then give each
+// term with no points a value that no other function id of the type has.
+static
+value_t uf_model_builder_distinct_value(uf_model_builder_t* builder, term_t t,
+                                        int32_t function_id, type_t tau) {
+  int_hmap_pair_t* state;
+
+  ivector_push(&builder->distinct_pending, t);
+  state = int_hmap_get(&builder->distinct_state, tau);
+  if (state->val != 1) {
+    if (state->val < 0) {
+      state->val = 1;
+      uf_model_builder_build_type(builder, tau);
+      // the calls above can resize the map
+      int_hmap_get(&builder->distinct_state, tau)->val = 2;
+    }
+    uf_model_builder_pick_distinct_values(builder, tau);
+  }
+  // with state 1, the step of tau runs in an outer call and picks the value
+  // of t later
+  return int_hmap2_find(&builder->function_value, function_id, tau)->val;
 }
 
 static
