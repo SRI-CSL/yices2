@@ -5911,6 +5911,15 @@ static void aval2param_val(smt2_globals_t *g, aval_t avalue, param_val_t *param_
 
   case ATTR_STRING:
   case ATTR_BV:
+    // If the value of a `:yices-*` option in `set-option` is a string or a
+    // bit-vector constant, then `yices_smt2` shall print an `(error ...)` line for
+    // that `set-option` command.
+    // If the value of a `:yices-*` option in `set-option` is a string or a
+    // bit-vector constant, then `yices_smt2` shall keep the previous value of that
+    // option.
+    param_val->tag = PARAM_VAL_ERROR;
+    break;
+
   case ATTR_LIST: {
     if (is_good_var_list(g, avalue)) {
       // the option handler decides what to do with the terms
@@ -6919,8 +6928,11 @@ void smt2_pop(uint32_t n) {
         check_stack(g);
 
         // call the garbage collector
+        // While `:yices-mcsat-var-order` holds a term, when a `pop` command
+        // removes the declaration of that term, `yices_smt2` shall keep that
+        // term in `:yices-mcsat-var-order`.
         if (g->term_names.deletions > 1000) {
-          yices_garbage_collect(NULL, 0, NULL, 0, true);
+          yices_garbage_collect(g->var_order.data, g->var_order.size, NULL, 0, true);
           g->term_names.deletions = 0;
         }
 
