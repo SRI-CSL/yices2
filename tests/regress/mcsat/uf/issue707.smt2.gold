@@ -1,0 +1,4 @@
+sat
+(((= a0 a1) true))
+sat
+(((= b0 b1) true))
