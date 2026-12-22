@@ -2811,15 +2811,19 @@ void preprocessor_build_model(preprocessor_t* pre, model_t* model) {
       trace_term_ln(pre->tracer, pre->terms, eq_var);
       mcsat_trace_printf(pre->tracer, "\n");
     }
-    // Some equalities are solved, but then reasserted in the solver
-    // these already have a model
-    if (model_find_term_value(model, eq_var) != null_value) {
-      continue;
-    }
-    // Some equalities are marked, but not solved. These we skip as they
-    // are already set in the model
+    // When MCSAT builds a model, the preprocessor shall not change the value of any term that it did not
+    // eliminate.
+    // Thus an equality that is marked, but not solved, keeps the value that MCSAT gave to its variable.
     if (preprocessor_get(pre, eq_var) == eq_var) {
       continue;
+    }
+    // When MCSAT builds a model, the preprocessor shall set the value of each term that it eliminated by
+    // solving an equality to the value that the replacing term has in that model.
+    // Thus a value that the model already has for eq_var goes. MCSAT can keep a variable for eq_var from a
+    // popped scope, or from an assumption, and copy its value into the model.
+    int_hmap_pair_t* eq_var_value = int_hmap_find(&model->map, eq_var);
+    if (eq_var_value != NULL) {
+      int_hmap_erase(&model->map, eq_var_value);
     }
     term_kind_t eq_kind = term_kind(pre->terms, eq);
     composite_term_t* eq_desc = get_composite(pre->terms, eq_kind, eq);

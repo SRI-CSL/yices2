@@ -1,0 +1,3 @@
+sat
+(((= x (g x)) true)
+ ((> x 1.0) true))
