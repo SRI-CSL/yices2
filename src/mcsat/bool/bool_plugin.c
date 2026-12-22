@@ -501,7 +501,10 @@ void bool_plugin_add_new_clauses(bool_plugin_t* bp, trail_token_t* prop) {
       // a literal of that clause during the addition of that clause.
       // The attach sort puts the true literals first. Thus, the first literal is true when the clause has a true
       // literal.
-      if (!literal_is_true(l, trail)) {
+      // If every literal of a new clause is false when the bool plugin adds that clause, then the bool plugin shall
+      // not assign a value to a literal of that clause during the addition of that clause.
+      // The attach sort puts the false literals last. Thus, all literals are false when the first literal is false.
+      if (!literal_has_value(l, trail)) {
         assert(propagation_level <= trail->decision_level);
         bool_plugin_propagate_literal(bp, l, prop, c_ref);
       }
