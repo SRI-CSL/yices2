@@ -395,8 +395,12 @@ bool weq_graph_add_terms_eq_reason(weq_graph_t* weq, ivector_t* vec,
   // equality-sensitivity assert for that atom.
   // Thus only the type assert runs here. The sensitivity assert runs below, on the type of each
   // reason that has no variable.
+  // When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under
+  // which each assertion of the context is true.
+  // One class of the eq graph can hold an Int array and a Real array. Thus lhs and rhs can have
+  // two compatible types, for example Int and Real.
   assert((!mcsat_branch_equality_sensitivity_is_frozen(weq->ctx) ||
-          lhs_type == term_type(weq->ctx->terms, rhs)) &&
+          compatible_types(weq->ctx->types, lhs_type, term_type(weq->ctx->terms, rhs))) &&
          "WEQ generated equality on mismatched types");
   eq = _o_yices_eq(lhs, rhs);
   if (eq == NULL_TERM ||
