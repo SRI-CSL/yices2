@@ -1,0 +1,12 @@
+;; Issue #728, incremental: the first check makes the diff witness for
+;; (/= f g). Before the fix, MCSAT asserted the domain lemma of the witness
+;; only at the next assertion, and the preprocessor dropped it there. The
+;; second check must keep the witness in S1: unsat.
+(define-type S1 (scalar a))
+(define f::(-> S1 bool))
+(define g::(-> S1 bool))
+(define x::S1)
+(assert (/= f g))
+(check)
+(assert (= (f x) (g x)))
+(check)

@@ -2948,6 +2948,29 @@ static
 void mcsat_assert_formulas_internal(mcsat_solver_t* mcsat, uint32_t n, const term_t *f, bool preprocess,
                                     bool assumption_obligation);
 
+/**
+ * Assert the lemmas that the plugins reported during the search and that are
+ * not asserted yet. Example: the NA plugin reports (or (= d c0) ... (= d cn))
+ * for a diff witness d of a scalar type that the UF plugin makes during the
+ * search. Assertions are made at the base level, so this backtracks to the
+ * base level first. Returns false if there is no such lemma.
+ *
+ * The lemmas are not preprocessed: their terms are already registered. The
+ * preprocessor would solve (= d c0) for d, which it has not seen, and drop it.
+ */
+static
+bool mcsat_assert_search_lemmas(mcsat_solver_t* mcsat) {
+  if (mcsat->plugin_lemmas.size == 0 &&
+      mcsat->plugin_definition_lemmas_i == mcsat->plugin_definition_lemmas.size) {
+    return false;
+  }
+  mcsat->assumptions_decided_level = -1;
+  mcsat->assumption_i = 0;
+  mcsat_backtrack_to(mcsat, mcsat->trail->decision_level_base, false);
+  mcsat_assert_formulas_internal(mcsat, 0, NULL, false, false);
+  return true;
+}
+
 static
 void mcsat_add_assumption_leaf(mcsat_solver_t* mcsat, term_t x, value_t value) {
   bool old_registration_roots_are_assumptions =
@@ -3231,6 +3254,18 @@ void mcsat_solve(mcsat_solver_t* mcsat, const param_t *params, model_t* mdl, uin
     // If inconsistent, analyze the conflict
     if (!mcsat_is_consistent(mcsat)) {
       goto conflict;
+    }
+
+    // Nothing to decide. The model must also satisfy the lemmas that the
+    // plugins reported during the search: assert them and search again.
+    if (mcsat_assert_search_lemmas(mcsat)) {
+      if (!mcsat_is_consistent(mcsat)) {
+        // Inconsistent at the base level
+        mcsat->interpolant = false_term;
+        mcsat->status = YICES_STATUS_UNSAT;
+        break;
+      }
+      continue;
     }
 
     // Nothing to decide, we're satisfiable
