@@ -3133,6 +3133,14 @@ void uf_model_builder_apply_model_diseqs(uf_model_builder_t* builder) {
       continue;
     }
 
+    // When the value table evaluates to false the equality between the values of the two terms of a function
+    // disequality on the MCSAT trail, the MCSAT UF model builder shall not change the value of either term to
+    // separate the two terms.
+    // Another function value can already use the value of either term. An unknown result keeps the update.
+    if (is_false(builder->vtbl, vtbl_eval_eq(builder->vtbl, lhs_value, rhs_value))) {
+      continue;
+    }
+
     lhs_value = vtbl_mk_update(builder->vtbl, lhs_value, arguments.size, arguments.data, lhs_range_value);
     rhs_value = vtbl_mk_update(builder->vtbl, rhs_value, arguments.size, arguments.data, rhs_range_value);
     {

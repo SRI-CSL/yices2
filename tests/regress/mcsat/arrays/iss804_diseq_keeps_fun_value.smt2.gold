@@ -1,0 +1,5 @@
+sat
+((define-fun a () (Array Int Int) ((as const (Array Int Int)) 3))
+ (define-fun b () (Array Int Int) ((as const (Array Int Int)) 2))
+ (define-fun x () Int 0)
+ (define-fun g ((x!0 Int)) (Array Int Int) (ite (= x!0 0) ((as const (Array Int Int)) 2) ((as const (Array Int Int)) 1))))
