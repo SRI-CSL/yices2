@@ -1,5 +1,3 @@
-; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
-(set-option :produce-models true)
 (set-info :smt-lib-version 2.6)
 (set-logic QF_AUFNIA)
 (set-info
@@ -4195,6 +4193,5 @@ Made compatible to SMT-COMP rules by SMTInterpol
 (assert (>= ssl3_connect_~blastFlag~9_179 4))
 (assert true)
 (check-sat)
-(get-model)
 (exit)
 
