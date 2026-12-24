@@ -2721,6 +2721,8 @@ value_t uf_model_builder_mk_function(uf_model_builder_t* builder, type_t tau, va
   }
 
   // the maps of base come first, so that the points replace them
+  // base can be an update object: vtbl_mk_function returns an existing
+  // update object that is equal to the function it makes
   init_ivector(&all, 0);
   if (object_is_function(vtbl, base)) {
     value_fun_t* fun = vtbl_function(vtbl, base);

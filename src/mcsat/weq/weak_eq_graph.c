@@ -107,10 +107,7 @@ void weq_graph_assert_generated_equality_sensitive(weq_graph_t* weq, const char*
   if (!mcsat_branch_equality_sensitivity_is_frozen(weq->ctx)) {
     return;
   }
-  tau = term_type(weq->ctx->terms, lhs);
-  if (tau != term_type(weq->ctx->terms, rhs)) {
-    tau = super_type(weq->ctx->types, tau, term_type(weq->ctx->terms, rhs));
-  }
+  tau = super_type(weq->ctx->types, term_type(weq->ctx->terms, lhs), term_type(weq->ctx->terms, rhs));
   assert(tau != NULL_TYPE && "WEQ generated equality on mismatched types");
   assert(mcsat_branch_type_is_equality_sensitive(weq->ctx, tau) &&
          "WEQ generated equality on non-sensitive type");
@@ -151,12 +148,9 @@ static
 bool weq_graph_pair_allows_diseq_reason(weq_graph_t* weq, term_t lhs, term_t rhs) {
   type_t tau;
 
-  tau = term_type(weq->ctx->terms, lhs);
-  if (tau != term_type(weq->ctx->terms, rhs)) {
-    tau = super_type(weq->ctx->types, tau, term_type(weq->ctx->terms, rhs));
-    if (tau == NULL_TYPE) {
-      return false;
-    }
+  tau = super_type(weq->ctx->types, term_type(weq->ctx->terms, lhs), term_type(weq->ctx->terms, rhs));
+  if (tau == NULL_TYPE) {
+    return false;
   }
 
   return type_kind(weq->ctx->types, tau) != FUNCTION_TYPE ||
