@@ -1,0 +1,13 @@
+; Issue #750, satisfiable control: (select a k) and (select b k) can both be 0.
+(set-logic ALL)
+(declare-fun a () (Array (_ BitVec 2) Int))
+(declare-fun b () (Array (_ BitVec 2) Real))
+(declare-fun i () (_ BitVec 2))
+(declare-fun j () (_ BitVec 2))
+(declare-fun k () (_ BitVec 2))
+(assert (= (store a i 0) (store b j 1.0)))
+(assert (not (= i k)))
+(assert (not (= j k)))
+(assert (= (select b k) 0.0))
+(assert (= (select a k) 0))
+(check-sat)
