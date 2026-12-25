@@ -131,6 +131,12 @@ typedef struct {
   /** Trail prefix already scanned for explicit function disequalities */
   uint32_t fun_diseq_trail_scan_index;
 
+  /**
+   * End of the prefix of the explicit-disequality scan: the trail positions below this index that the scan
+   * visited since the last pop or change of the equality-sensitivity generation. 0 means no prefix.
+   */
+  uint32_t fun_diseq_trail_scan_end;
+
   /** Active function-id view rebuilt from e-graph function value nodes */
   ivector_t active_fun_terms;
   ivector_t active_fun_types;
@@ -157,6 +163,7 @@ typedef struct {
     statistic_int_t* fun_diseq_incompatible_id_merges;
     statistic_int_t* fun_diseq_witnesses;
     statistic_int_t* fun_diseq_cardinality_conflicts;
+    statistic_int_t* fun_diseq_trail_visits;
     statistic_int_t* propagations;
     statistic_int_t* conflicts;
     statistic_avg_t* avg_conflict_size;
@@ -238,6 +245,9 @@ static void uf_plugin_refresh_equality_sensitivity_generation(uf_plugin_t* uf) {
   if (uf->equality_sensitivity_generation != generation) {
     uf->equality_sensitivity_generation = generation;
     uf->fun_diseq_trail_scan_index = 0;
+    // When a pop or a change of the equality-sensitivity generation occurs, the UF plugin shall clear the prefix of
+    // the explicit-disequality scan.
+    uf->fun_diseq_trail_scan_end = 0;
     ivector_reset(&uf->active_fun_terms);
     ivector_reset(&uf->active_fun_types);
     ivector_reset(&uf->active_fun_type_keys);
@@ -649,7 +659,7 @@ bool uf_plugin_add_explicit_fun_diseq_witnesses(uf_plugin_t* uf) {
   variable_db_t* var_db = uf->ctx->var_db;
   const mcsat_trail_t* trail = uf->ctx->trail;
   bool added = false;
-  uint32_t i, n, retry_index;
+  uint32_t i, n, start, retry_index;
 
   if (!mcsat_branch_equality_sensitivity_is_frozen(uf->ctx)) {
     return false;
@@ -662,7 +672,31 @@ bool uf_plugin_add_explicit_fun_diseq_witnesses(uf_plugin_t* uf) {
     uf->fun_diseq_trail_scan_index = n;
   }
 
-  for (i = uf->fun_diseq_trail_scan_index; i < n; ++ i) {
+  /*
+   * While the explicit-disequality scan has no prefix, when the UF plugin runs an explicit-disequality scan, the UF
+   * plugin shall visit each trail position from the explicit scan index to the trail size at the start of the scan.
+   *
+   * While the explicit-disequality scan has a prefix, when the UF plugin runs an explicit-disequality scan, the UF
+   * plugin shall visit each trail position from the end of that prefix to the trail size at the start of the scan,
+   * and no other position.
+   *
+   * The results in the prefix do not change until the next pop or generation change, and both clear the prefix:
+   * without them, fun_diseq_entries does not shrink, the type tests do not change, and diff_witness_terms only grows.
+   * Thus the capped pairs stay pending at the scan index.
+   */
+  // The end of the prefix of the explicit-disequality scan shall not be greater than the trail size at the start of
+  // the next scan.
+  // This holds because a trail pop goes through mcsat_backtrack_to, which pops this plugin, and the pop clears the
+  // prefix. A conflict at the base level removes trail entries with no pop, but it leaves the trail inconsistent,
+  // and mcsat_solve starts no search on an inconsistent trail until a trail pop.
+  assert(uf->fun_diseq_trail_scan_end <= n);
+  start = uf->fun_diseq_trail_scan_index;
+  if (start < uf->fun_diseq_trail_scan_end && uf->fun_diseq_trail_scan_end <= n) {
+    retry_index = start;
+    start = uf->fun_diseq_trail_scan_end;
+  }
+
+  for (i = start; i < n; ++ i) {
     variable_t v = trail_at(trail, i);
     term_t t = variable_db_get_term(var_db, v);
     const mcsat_value_t* value;
@@ -692,6 +726,7 @@ bool uf_plugin_add_explicit_fun_diseq_witnesses(uf_plugin_t* uf) {
         added = true;
       } else if (result == UF_FUN_DISEQ_CONFLICT) {
         uf->fun_diseq_trail_scan_index = retry_index;
+        (*uf->stats.fun_diseq_trail_visits) += i + 1 - start;
         return added;
       } else if (result == UF_FUN_DISEQ_CAP_REACHED) {
         retry_index = retry_index < i ? retry_index : i;
@@ -715,6 +750,7 @@ bool uf_plugin_add_explicit_fun_diseq_witnesses(uf_plugin_t* uf) {
               added = true;
             } else if (result == UF_FUN_DISEQ_CONFLICT) {
               uf->fun_diseq_trail_scan_index = retry_index;
+              (*uf->stats.fun_diseq_trail_visits) += i + 1 - start;
               return added;
             } else if (result == UF_FUN_DISEQ_CAP_REACHED) {
               retry_index = retry_index < i ? retry_index : i;
@@ -730,6 +766,10 @@ bool uf_plugin_add_explicit_fun_diseq_witnesses(uf_plugin_t* uf) {
   }
 
   uf->fun_diseq_trail_scan_index = retry_index;
+  // Only a scan that ends without a conflict extends the prefix. Witness registration can add trail positions after
+  // n: the next scan visits them.
+  uf->fun_diseq_trail_scan_end = n;
+  (*uf->stats.fun_diseq_trail_visits) += n - start;
   return added;
 }
 
@@ -1167,68 +1207,6 @@ bool uf_plugin_active_fun_diseq_entry(uf_plugin_t* uf, term_t lhs, term_t rhs,
 }
 
 static
-bool uf_plugin_check_explicit_distinct_cardinality_conflict(uf_plugin_t* uf) {
-  term_table_t* terms = uf->ctx->terms;
-  type_table_t* types = uf->ctx->types;
-  variable_db_t* var_db = uf->ctx->var_db;
-  const mcsat_trail_t* trail = uf->ctx->trail;
-  uint32_t i, j, n;
-
-  if (!mcsat_branch_equality_sensitivity_is_frozen(uf->ctx)) {
-    return false;
-  }
-
-  n = trail_size(trail);
-  for (i = 0; i < n; ++ i) {
-    variable_t v = trail_at(trail, i);
-    term_t t = variable_db_get_term(var_db, v);
-    const mcsat_value_t* value;
-    composite_term_t* distinct;
-    type_t tau;
-    uint32_t card;
-
-    if (t == NULL_TERM || term_kind(terms, t) != DISTINCT_TERM) {
-      continue;
-    }
-
-    value = trail_get_value(trail, v);
-    if (value->type != VALUE_BOOLEAN || !value->b) {
-      continue;
-    }
-
-    distinct = distinct_term_desc(terms, t);
-    if (distinct->arity == 0) {
-      continue;
-    }
-
-    tau = term_type(terms, distinct->arg[0]);
-    if (type_kind(types, tau) != FUNCTION_TYPE ||
-        !mcsat_branch_type_is_equality_sensitive(uf->ctx, tau) ||
-        !uf_function_type_exact_cardinality(types, tau, &card) ||
-        distinct->arity <= card) {
-      continue;
-    }
-
-    for (j = 0; j < distinct->arity; ++ j) {
-      if (term_type(terms, distinct->arg[j]) != tau ||
-          int_hset_member(&uf->diff_witness_terms, distinct->arg[j])) {
-        break;
-      }
-    }
-    if (j < distinct->arity) {
-      continue;
-    }
-
-    ivector_reset(&uf->conflict);
-    ivector_push(&uf->conflict, t);
-    (*uf->stats.fun_diseq_cardinality_conflicts) ++;
-    return true;
-  }
-
-  return false;
-}
-
-static
 bool uf_plugin_check_distinct_id_cardinality_conflict(uf_plugin_t* uf) {
   type_table_t* types = uf->ctx->types;
   ivector_t seen_types;
@@ -1326,8 +1304,11 @@ bool uf_plugin_check_fun_cardinality_conflict(uf_plugin_t* uf) {
   init_ivector(&seen_types, 0);
   init_ivector(&terms, 0);
 
-  if (uf_plugin_check_explicit_distinct_cardinality_conflict(uf) ||
-      uf_plugin_check_distinct_id_cardinality_conflict(uf)) {
+  /*
+   * No check for true distinct atoms: when mk_distinct gets more arguments than the exact cardinality of the type of
+   * its arguments, mk_distinct shall return false_term. Thus no distinct term on the trail can give such a conflict.
+   */
+  if (uf_plugin_check_distinct_id_cardinality_conflict(uf)) {
     delete_ivector(&terms);
     delete_ivector(&seen_types);
     return true;
@@ -1605,6 +1586,7 @@ void uf_plugin_stats_init(uf_plugin_t* uf) {
   uf->stats.fun_diseq_incompatible_id_merges = statistics_new_int(uf->ctx->stats, "mcsat::uf::fun_diseq_incompatible_id_merges");
   uf->stats.fun_diseq_witnesses = statistics_new_int(uf->ctx->stats, "mcsat::uf::fun_diseq_witnesses");
   uf->stats.fun_diseq_cardinality_conflicts = statistics_new_int(uf->ctx->stats, "mcsat::uf::fun_diseq_cardinality_conflicts");
+  uf->stats.fun_diseq_trail_visits = statistics_new_int(uf->ctx->stats, "mcsat::uf::fun_diseq_trail_visits");
   uf->stats.avg_conflict_size = statistics_new_avg(uf->ctx->stats, "mcsat::uf::avg_conflict_size");
   uf->stats.avg_explanation_size = statistics_new_avg(uf->ctx->stats, "mcsat::uf::avg_explanation_size");
 }
@@ -1639,6 +1621,7 @@ void uf_plugin_construct(plugin_t* plugin, plugin_context_t* ctx) {
   init_pvector(&uf->diff_witness_cache_entries, 0);
   init_int_hset(&uf->generated_witness_eqs, 0);
   uf->fun_diseq_trail_scan_index = 0;
+  uf->fun_diseq_trail_scan_end = 0;
   init_ivector(&uf->active_fun_terms, 0);
   init_ivector(&uf->active_fun_types, 0);
   init_ivector(&uf->active_fun_type_keys, 0);
@@ -2086,6 +2069,9 @@ void uf_plugin_pop(plugin_t* plugin) {
   uf_plugin_free_fun_diseq_entries_from(uf, old_fun_diseq_entries_size);
   uf_plugin_free_fun_model_diseq_entries_from(uf, old_fun_model_diseq_entries_size);
   uf->fun_diseq_trail_scan_index = old_fun_diseq_trail_scan_index;
+  // When a pop or a change of the equality-sensitivity generation occurs, the UF plugin shall clear the prefix of
+  // the explicit-disequality scan.
+  uf->fun_diseq_trail_scan_end = 0;
   ivector_reset(&uf->active_fun_terms);
   ivector_reset(&uf->active_fun_types);
   ivector_reset(&uf->active_fun_type_keys);
