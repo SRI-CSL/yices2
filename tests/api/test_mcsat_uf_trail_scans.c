@@ -153,6 +153,36 @@ static void test_scans_visit_each_position_once_between_pops(void) {
   yices_free_context(ctx);
 }
 
+/*
+ * The UF plugin has no cardinality check for true distinct atoms, because no distinct term can have more arguments
+ * than the exact cardinality of their type. If this test fails, a distinct term can again be true and too large,
+ * and the UF plugin needs that check again.
+ */
+static void test_distinct_over_cardinality_is_false(void) {
+  type_t fun_type;
+  term_t funs[5];
+  term_t d;
+  uint32_t i;
+
+  // Bool -> Bool has 4 values.
+  fun_type = yices_function_type1(yices_bool_type(), yices_bool_type());
+  for (i = 0; i < 5; i ++) {
+    funs[i] = yices_new_uninterpreted_term(fun_type);
+  }
+
+  /*
+   * When mk_distinct gets more arguments than the exact cardinality of the type of its arguments, mk_distinct shall
+   * return false_term.
+   */
+  if (yices_distinct(5, funs) != yices_false()) {
+    fail("distinct of 5 functions Bool -> Bool is not false");
+  }
+  d = yices_distinct(4, funs);
+  if (d == NULL_TERM || d == yices_false()) {
+    fail("distinct of 4 functions Bool -> Bool is false or an error");
+  }
+}
+
 int main(void) {
   if (! yices_has_mcsat()) {
     return 1; // skipped: build without MCSAT
@@ -160,6 +190,7 @@ int main(void) {
 
   yices_init();
   test_scans_visit_each_position_once_between_pops();
+  test_distinct_over_cardinality_is_false();
   yices_exit();
   return 0;
 }

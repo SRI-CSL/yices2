@@ -1207,68 +1207,6 @@ bool uf_plugin_active_fun_diseq_entry(uf_plugin_t* uf, term_t lhs, term_t rhs,
 }
 
 static
-bool uf_plugin_check_explicit_distinct_cardinality_conflict(uf_plugin_t* uf) {
-  term_table_t* terms = uf->ctx->terms;
-  type_table_t* types = uf->ctx->types;
-  variable_db_t* var_db = uf->ctx->var_db;
-  const mcsat_trail_t* trail = uf->ctx->trail;
-  uint32_t i, j, n;
-
-  if (!mcsat_branch_equality_sensitivity_is_frozen(uf->ctx)) {
-    return false;
-  }
-
-  n = trail_size(trail);
-  for (i = 0; i < n; ++ i) {
-    variable_t v = trail_at(trail, i);
-    term_t t = variable_db_get_term(var_db, v);
-    const mcsat_value_t* value;
-    composite_term_t* distinct;
-    type_t tau;
-    uint32_t card;
-
-    if (t == NULL_TERM || term_kind(terms, t) != DISTINCT_TERM) {
-      continue;
-    }
-
-    value = trail_get_value(trail, v);
-    if (value->type != VALUE_BOOLEAN || !value->b) {
-      continue;
-    }
-
-    distinct = distinct_term_desc(terms, t);
-    if (distinct->arity == 0) {
-      continue;
-    }
-
-    tau = term_type(terms, distinct->arg[0]);
-    if (type_kind(types, tau) != FUNCTION_TYPE ||
-        !mcsat_branch_type_is_equality_sensitive(uf->ctx, tau) ||
-        !uf_function_type_exact_cardinality(types, tau, &card) ||
-        distinct->arity <= card) {
-      continue;
-    }
-
-    for (j = 0; j < distinct->arity; ++ j) {
-      if (term_type(terms, distinct->arg[j]) != tau ||
-          int_hset_member(&uf->diff_witness_terms, distinct->arg[j])) {
-        break;
-      }
-    }
-    if (j < distinct->arity) {
-      continue;
-    }
-
-    ivector_reset(&uf->conflict);
-    ivector_push(&uf->conflict, t);
-    (*uf->stats.fun_diseq_cardinality_conflicts) ++;
-    return true;
-  }
-
-  return false;
-}
-
-static
 bool uf_plugin_check_distinct_id_cardinality_conflict(uf_plugin_t* uf) {
   type_table_t* types = uf->ctx->types;
   ivector_t seen_types;
@@ -1366,8 +1304,11 @@ bool uf_plugin_check_fun_cardinality_conflict(uf_plugin_t* uf) {
   init_ivector(&seen_types, 0);
   init_ivector(&terms, 0);
 
-  if (uf_plugin_check_explicit_distinct_cardinality_conflict(uf) ||
-      uf_plugin_check_distinct_id_cardinality_conflict(uf)) {
+  /*
+   * No check for true distinct atoms: when mk_distinct gets more arguments than the exact cardinality of the type of
+   * its arguments, mk_distinct shall return false_term. Thus no distinct term on the trail can give such a conflict.
+   */
+  if (uf_plugin_check_distinct_id_cardinality_conflict(uf)) {
     delete_ivector(&terms);
     delete_ivector(&seen_types);
     return true;
