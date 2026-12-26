@@ -1,7 +1,5 @@
 ; Issue #710: the elements of C are arrays indexed by arrays. x0 and u are
-; equal arrays, so the equality below is true in each model. The test runs
-; on DPLL(T) only: on master, the MCSAT model of this problem breaks the
-; assertion (distinct k1 k2 k3 k4) (#672).
+; equal arrays, so the equality below is true in each model.
 ;
 ; When get-value evaluates an equality between two arrays that have equal
 ; elements at each index, the model evaluator shall print true.
