@@ -1,0 +1,21 @@
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
+; The diff witness mcsat_diff_0_0 has no points. The model gave it the value of the function id of a
+; store term. The gold model was checked with z3.
+(set-option :produce-models true)
+(set-logic ALL)
+(declare-fun v1_0 () (_ BitVec 2))
+(declare-fun v1_1 () (_ BitVec 2))
+(declare-fun v1_2 () (_ BitVec 2))
+(declare-fun v2_0 () Bool)
+(declare-fun v2_1 () Bool)
+(declare-fun v3_0 () (Array Bool (_ BitVec 2)))
+(declare-fun v3_1 () (Array Bool (_ BitVec 2)))
+(declare-fun v3_2 () (Array Bool (_ BitVec 2)))
+(declare-fun v4_0 () (Array (Array Bool (_ BitVec 2)) Bool))
+(declare-fun v4_2 () (Array (Array Bool (_ BitVec 2)) Bool))
+(declare-fun f0 ((Array Bool (_ BitVec 2))) (_ BitVec 2))
+(assert (select v4_0 (store (store v3_2 v2_0 v1_1) v2_1 v1_1)))
+(assert (and (= v3_1 (store v3_1 false v1_2)) (select v4_2 v3_1)))
+(assert (= (store v3_2 v2_1 v1_0) (store (store v3_1 v2_1 #b01) (= v4_0 v4_2) (f0 v3_0))))
+(check-sat)
+(get-model)

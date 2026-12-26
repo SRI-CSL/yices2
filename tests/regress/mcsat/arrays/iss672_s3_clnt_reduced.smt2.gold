@@ -1,0 +1,10 @@
+sat
+((define-fun i () Int 0)
+ (define-fun j () Int 0)
+ (define-fun a () (Array Int (Array Int Int)) ((as const (Array Int (Array Int Int))) ((as const (Array Int Int)) 0)))
+ (define-fun b () (Array Int (Array Int Int))
+   (store ((as const (Array Int (Array Int Int))) ((as const (Array Int Int)) 1)) 0 (store ((as const (Array Int Int)) 3) 0 4)))
+ (define-fun c () (Array Int (Array Int Int))
+   (store ((as const (Array Int (Array Int Int))) ((as const (Array Int Int)) 0)) 0 (store ((as const (Array Int Int)) 0) 0 4384)))
+ (define-fun d () (Array Int (Array Int Int))
+   (store ((as const (Array Int (Array Int Int))) ((as const (Array Int Int)) 1)) 0 (store ((as const (Array Int Int)) 3) 0 0))))

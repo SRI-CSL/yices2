@@ -1,0 +1,16 @@
+sat
+((define-fun a () (Array I E) (store ((as const (Array I E)) (as @const_5 E)) (as @const_1 I) (as @const_4 E)))
+ (define-fun b () (Array I E) (store ((as const (Array I E)) (as @const_5 E)) (as @const_1 I) (as @const_0 E)))
+ (define-fun c () (Array I E) ((as const (Array I E)) (as @const_0 E)))
+ (define-fun i () I (as @const_1 I))
+ (define-fun j () I (as @const_1 I))
+ (define-fun v () E (as @const_0 E))
+ (define-fun w () E (as @const_0 E)))
+sat
+((define-fun a () (Array I E) (store ((as const (Array I E)) (as @const_5 E)) (as @const_1 I) (as @const_4 E)))
+ (define-fun b () (Array I E) (store ((as const (Array I E)) (as @const_5 E)) (as @const_1 I) (as @const_0 E)))
+ (define-fun c () (Array I E) (store ((as const (Array I E)) (as @const_5 E)) (as @const_1 I) (as @const_0 E)))
+ (define-fun i () I (as @const_1 I))
+ (define-fun j () I (as @const_1 I))
+ (define-fun v () E (as @const_0 E))
+ (define-fun w () E (as @const_0 E)))

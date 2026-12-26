@@ -1,0 +1,4 @@
+sat
+((define-fun a () (Array Int Bool) (store ((as const (Array Int Bool)) false) 1 true))
+ (define-fun b () (Array Int Bool) (store (store ((as const (Array Int Bool)) false) 0 true) 1 true))
+ (define-fun j () Int 0))

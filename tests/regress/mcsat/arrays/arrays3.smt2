@@ -1,3 +1,6 @@
+; When the MCSAT solver returns sat, the model shall give equal values to two array terms that have the same value in the MCSAT trail.
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
+(set-option :produce-models true)
 (set-logic QF_AX)
 (set-info :source |
 Benchmarks used in the followin paper:
@@ -20,4 +23,5 @@ http://www.ai.dist.unige.it/pdpar05/
 (assert (let ((?v_0 (store a2 i1 (select a1 i1))) (?v_1 (store a1 i1 (select a2 i1)))) (= (store ?v_1 i1 (select ?v_0 i2)) (store ?v_0 i2 (select ?v_1 i2)))))
 (assert (not (= a1 a2)))
 (check-sat)
+(get-model)
 (exit)

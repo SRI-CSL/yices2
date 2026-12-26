@@ -2496,6 +2496,17 @@ typedef struct {
   int_hmap_t function_term;
   int_hmap2_t function_value;
   pvector_t app_value_reservations;
+  // Weak equivalence graph data, used when the problem has update terms
+  ivector_t weq_selects;
+  ivector_t weq_updates;
+  // Map: (component root term, function type) -> base function value
+  int_hmap2_t weq_base;
+  // Map: (weak-i root term, index map key) -> fresh element value
+  int_hmap2_t weq_fresh;
+  // Map: exact function type -> 1 while its distinct value step runs, 2 after
+  int_hmap_t distinct_state;
+  // Function terms with no points that wait for the step of their type
+  ivector_t distinct_pending;
 } uf_model_builder_t;
 
 static
@@ -2509,10 +2520,22 @@ void uf_model_builder_construct(uf_model_builder_t* builder, uf_plugin_t* uf, va
   init_int_hmap(&builder->function_term, 0);
   init_int_hmap2(&builder->function_value, 0);
   init_pvector(&builder->app_value_reservations, 0);
+  init_ivector(&builder->weq_selects, 0);
+  init_ivector(&builder->weq_updates, 0);
+  init_int_hmap2(&builder->weq_base, 0);
+  init_int_hmap2(&builder->weq_fresh, 0);
+  init_int_hmap(&builder->distinct_state, 0);
+  init_ivector(&builder->distinct_pending, 0);
 }
 
 static
 void uf_model_builder_destruct(uf_model_builder_t* builder) {
+  delete_ivector(&builder->distinct_pending);
+  delete_int_hmap(&builder->distinct_state);
+  delete_int_hmap2(&builder->weq_fresh);
+  delete_int_hmap2(&builder->weq_base);
+  delete_ivector(&builder->weq_updates);
+  delete_ivector(&builder->weq_selects);
   while (builder->app_value_reservations.size > 0) {
     safe_free(pvector_pop2(&builder->app_value_reservations));
   }
@@ -2554,6 +2577,182 @@ void uf_model_builder_remember_function_term(uf_model_builder_t* builder, term_t
 static
 value_t uf_model_builder_get_term_value(uf_model_builder_t* builder, term_t t);
 
+// Put the values of the n terms idx in args. Returns false if a term has no
+// value.
+static
+bool uf_model_builder_get_index_values(uf_model_builder_t* builder, uint32_t n, const term_t* idx,
+                                       ivector_t* args) {
+  uint32_t i;
+
+  ivector_reset(args);
+  for (i = 0; i < n; ++ i) {
+    value_t v = uf_model_builder_get_term_value(builder, idx[i]);
+    if (v == null_value) {
+      return false;
+    }
+    ivector_push(args, v);
+  }
+
+  return true;
+}
+
+// Return the base value of the component with root term root, for the
+// function type tau. All the arrays of one component share it.
+static
+value_t uf_model_builder_get_weq_base(uf_model_builder_t* builder, term_t root, type_t tau) {
+  bool new_record;
+  int_hmap2_rec_t* find = int_hmap2_get(&builder->weq_base, root, tau, &new_record);
+  if (new_record) {
+    find->val = make_fresh_function(&builder->maker, tau);
+  }
+  return find->val;
+}
+
+// Update the value f of the array t at the indices of the update terms and
+// of the select terms of its weak equivalence component.
+//
+// When the MCSAT solver returns sat, the model shall give equal values to
+// two array terms that have the same value in the MCSAT trail.
+//
+// Two arrays that are weakly equal at an index get the same value at that
+// index: the value of a select on one of them at that index, else a fresh
+// value that all of them share.
+static
+void uf_model_builder_add_weq_points(uf_model_builder_t* builder, term_t t, term_t root,
+                                     type_t tau, ivector_t* points) {
+  uf_plugin_t* uf = builder->uf;
+  weq_graph_t* weq = &uf->weq_graph;
+  term_table_t* terms = uf->ctx->terms;
+  type_table_t* types = uf->ctx->types;
+  type_t range = function_type_range(types, tau);
+  ivector_t args;
+  uint32_t i, n;
+
+  init_ivector(&args, 0);
+
+  for (i = 0; i < builder->weq_updates.size; ++ i) {
+    term_t u = builder->weq_updates.data[i];
+    composite_term_t* desc = update_term_desc(terms, u);
+    const term_t* idx = desc->arg + 1;
+    term_t root_at;
+    value_t key, v;
+    int_hmap2_rec_t* find;
+    bool new_record;
+
+    n = desc->arity - 2;
+    if (weq_graph_get_root_term(weq, u) != root ||
+        function_type_arity(types, tau) != n ||
+        !uf_model_builder_get_index_values(builder, n, idx, &args)) {
+      continue;
+    }
+    root_at = weq_graph_get_root_term_at(weq, t, n, idx);
+    assert(root_at != NULL_TERM);
+    // A map object is a unique value for the index values
+    key = vtbl_mk_map(builder->vtbl, n, args.data, vtbl_mk_true(builder->vtbl));
+    find = int_hmap2_get(&builder->weq_fresh, root_at, key, &new_record);
+    if (new_record) {
+      find->val = make_fresh_value(&builder->maker, range);
+    }
+    v = find->val;
+    if (v != null_value) {
+      ivector_push(points, vtbl_mk_map(builder->vtbl, n, args.data, v));
+    }
+  }
+
+  // When the MCSAT solver returns sat, the model shall evaluate each select
+  // term that has a value in the MCSAT trail to that trail value.
+  //
+  // Select values come after the fresh values, so they replace them.
+  for (i = 0; i < builder->weq_selects.size; ++ i) {
+    term_t s = builder->weq_selects.data[i];
+    composite_term_t* desc = app_term_desc(terms, s);
+    const term_t* idx = desc->arg + 1;
+    value_t v;
+
+    n = desc->arity - 1;
+    if (function_type_arity(types, tau) != n ||
+        !is_subtype(types, term_type(terms, s), range) ||
+        weq_graph_get_root_term_at(weq, desc->arg[0], n, idx) !=
+        weq_graph_get_root_term_at(weq, t, n, idx) ||
+        !uf_model_builder_get_index_values(builder, n, idx, &args)) {
+      continue;
+    }
+    v = uf_model_builder_get_term_value(builder, s);
+    if (v != null_value) {
+      ivector_push(points, vtbl_mk_map(builder->vtbl, n, args.data, v));
+    }
+  }
+
+  delete_ivector(&args);
+}
+
+// Return the function of type tau that is equal to base, except at the
+// points (map objects). A later point replaces an earlier point with the
+// same arguments. The function is made with one call to vtbl_mk_function,
+// so the cost does not depend on the order of the points, and a function
+// with a finite domain gets its normal form.
+static
+value_t uf_model_builder_mk_function(uf_model_builder_t* builder, type_t tau, value_t base,
+                                     ivector_t* points) {
+  value_table_t* vtbl = builder->vtbl;
+  value_t def, key;
+  value_t* base_maps;
+  type_t base_tau;
+  uint32_t i, n;
+  ivector_t all, kept;
+  int_hset_t seen;
+
+  if (points->size == 0) {
+    return base;
+  }
+
+  // the maps of base come first, so that the points replace them
+  // base can be an update object: vtbl_mk_function returns an existing
+  // update object that is equal to the function it makes
+  init_ivector(&all, 0);
+  if (object_is_function(vtbl, base)) {
+    value_fun_t* fun = vtbl_function(vtbl, base);
+    def = fun->def;
+    for (i = 0; i < fun->map_size; ++ i) {
+      ivector_push(&all, fun->map[i]);
+    }
+  } else {
+    assert(object_is_update(vtbl, base));
+    base_maps = vtbl_copy_update_maps(vtbl, base, &def, &base_tau, &n);
+    for (i = 0; i < n; ++ i) {
+      ivector_push(&all, base_maps[i]);
+    }
+    safe_free(base_maps);
+  }
+  for (i = 0; i < points->size; ++ i) {
+    ivector_push(&all, points->data[i]);
+  }
+
+  // keep the last map for each argument tuple
+  init_ivector(&kept, all.size);
+  init_int_hset(&seen, 0);
+  for (i = all.size; i > 0; -- i) {
+    value_map_t* mp = vtbl_map(vtbl, all.data[i-1]);
+    // a map object with value true identifies the arguments
+    key = vtbl_mk_map(vtbl, mp->arity, mp->arg, vtbl_mk_true(vtbl));
+    if (int_hset_add(&seen, key)) {
+      ivector_push(&kept, all.data[i-1]);
+    }
+  }
+
+  base = vtbl_mk_function(vtbl, tau, kept.size, kept.data, def);
+
+  delete_int_hset(&seen);
+  delete_ivector(&kept);
+  delete_ivector(&all);
+
+  return base;
+}
+
+static
+value_t uf_model_builder_distinct_value(uf_model_builder_t* builder, term_t t,
+                                        int32_t function_id, type_t tau);
+
 static
 value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t t) {
   uint32_t i;
@@ -2564,6 +2763,7 @@ value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t 
   type_t fun_type;
   value_t f_value;
   ivector_t arguments;
+  ivector_t points;
   bool new_record;
 
   assert(term_type_kind(terms, t) == FUNCTION_TYPE);
@@ -2584,11 +2784,22 @@ value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t 
   }
 
   init_ivector(&arguments, 0);
+  init_ivector(&points, 0);
 
-  f_value = make_fresh_function(&builder->maker, fun_type);
+  term_t weq_root = weq_graph_get_root_term(&builder->uf->weq_graph, t);
+  if (weq_root != NULL_TERM) {
+    f_value = uf_model_builder_get_weq_base(builder, weq_root, fun_type);
+  } else {
+    f_value = make_fresh_function(&builder->maker, fun_type);
+  }
+  // When the MCSAT solver returns sat, `yices_smt2` shall print, for
+  // `get-model`, a model under which each assertion of the context is
+  // true.
+  //
+  // When the type has no fresh function left, the base is any function of
+  // the type. The updates below still give the array its points.
   if (f_value == null_value) {
-    delete_ivector(&arguments);
-    return null_value;
+    f_value = vtbl_mk_default(builder->vtbl, fun_type);
   }
 
   // Cache the fresh base function first to handle recursive calls that come
@@ -2608,6 +2819,10 @@ value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t 
   // here would loop indefinitely.
   find->val = f_value;
   find = NULL; // invalidated once we recurse (int_hmap_get may resize the table)
+
+  if (weq_root != NULL_TERM) {
+    uf_model_builder_add_weq_points(builder, t, weq_root, fun_type, &points);
+  }
 
   int_hmap_pair_t* first_app = int_hmap_find(&builder->app_term_first, function_id);
   if (first_app != NULL) {
@@ -2641,8 +2856,21 @@ value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t 
       if (result_value == null_value) {
         continue;
       }
-      f_value = vtbl_mk_update(builder->vtbl, f_value, arguments.size, arguments.data, result_value);
+      ivector_push(&points, vtbl_mk_map(builder->vtbl, arguments.size, arguments.data, result_value));
     }
+  }
+
+  if (points.size == 0 && type_card_is_exact(types, fun_type)) {
+    f_value = uf_model_builder_distinct_value(builder, t, function_id, fun_type);
+  } else {
+    // When the MCSAT solver returns sat, `yices_smt2` shall print, for
+    // `get-model`, a model under which each assertion of the context is
+    // true.
+    //
+    // The value of t can be the index of an outer array, so it must be the
+    // object that the evaluator compares with the other values of t: one
+    // vtbl_mk_function call gives that object.
+    f_value = uf_model_builder_mk_function(builder, fun_type, f_value, &points);
 
     // Re-fetch: the recursive calls above may have inserted new entries into
     // builder->function_value and triggered int_hmap_extend, which invalidates
@@ -2650,6 +2878,7 @@ value_t uf_model_builder_get_function_value(uf_model_builder_t* builder, term_t 
     int_hmap2_get(&builder->function_value, function_id, fun_type, &new_record)->val = f_value;
   }
 
+  delete_ivector(&points);
   delete_ivector(&arguments);
   return f_value;
 }
@@ -2661,6 +2890,141 @@ value_t uf_model_builder_get_term_value(uf_model_builder_t* builder, term_t t) {
   }
 
   return uf_plugin_get_term_value(builder->uf, builder->vtbl, t);
+}
+
+// Build the value of each function term of type tau in the trail. The
+// store terms count too, because a store term can have a function id of
+// its own.
+static
+void uf_model_builder_build_type(uf_model_builder_t* builder, type_t tau) {
+  term_table_t* terms = builder->uf->ctx->terms;
+  variable_db_t* var_db = builder->uf->ctx->var_db;
+  const ivector_t* trail_elements = &builder->uf->ctx->trail->elements;
+  uint32_t i;
+
+  for (i = 0; i < trail_elements->size; ++ i) {
+    term_t x_term = variable_db_get_term(var_db, trail_elements->data[i]);
+    if (x_term != NULL_TERM && term_type(terms, x_term) == tau) {
+      uf_model_builder_get_function_value(builder, x_term);
+    }
+  }
+}
+
+// The weak equivalence root of the term that represents function_id, or
+// NULL_TERM.
+static
+term_t uf_model_builder_id_root(uf_model_builder_t* builder, int32_t function_id) {
+  int_hmap_pair_t* term_of_id = int_hmap_find(&builder->function_term, function_id);
+  if (term_of_id == NULL) {
+    return NULL_TERM;  // LCOV_EXCL_LINE - each built function id has a term
+  }
+  return weq_graph_get_root_term(&builder->uf->weq_graph, term_of_id->val);
+}
+
+// Add one to the count of key k in map.
+static
+void uf_model_builder_count(int_hmap_t* map, int32_t k) {
+  int_hmap_pair_t* p = int_hmap_get(map, k);
+  p->val = p->val < 0 ? 1 : p->val + 1;
+}
+
+// Give each pending term of type tau a value that no other function id of
+// tau has. A term keeps its value when that value is unique, when the type
+// has no unused value left, or when another function id of tau has the same
+// weak equivalence root: the store terms of that component get their values
+// from the same base.
+static
+void uf_model_builder_pick_distinct_values(uf_model_builder_t* builder, type_t tau) {
+  uf_plugin_t* uf = builder->uf;
+  term_table_t* terms = uf->ctx->terms;
+  value_table_t* vtbl = builder->vtbl;
+  int_hmap2_t* values = &builder->function_value;
+  ivector_t* pending = &builder->distinct_pending;
+  int_hmap_t count, roots;
+  uint32_t i, j, k, card;
+
+  init_int_hmap(&count, 0);
+  init_int_hmap(&roots, 0);
+  for (i = 0; i < values->size; ++ i) {
+    int_hmap2_rec_t* r = values->data + i;
+    if (r->k0 >= 0 && r->k1 == tau && r->val >= 0) {
+      uf_model_builder_count(&count, r->val);
+      term_t root = uf_model_builder_id_root(builder, r->k0);
+      if (root != NULL_TERM) {
+        uf_model_builder_count(&roots, root);
+      }
+    }
+  }
+
+  card = type_card(terms->types, tau);
+  j = 0;
+  for (i = 0; i < pending->size; ++ i) {
+    term_t t = pending->data[i];
+    int32_t function_id;
+    if (term_type(terms, t) != tau) {
+      pending->data[j ++] = t;
+      continue;
+    }
+    if (!uf_plugin_get_function_id(uf, t, &function_id)) {
+      continue;  // LCOV_EXCL_LINE - the caller found the id of t
+    }
+    int_hmap2_rec_t* r = int_hmap2_find(values, function_id, tau);
+    assert(r != NULL && r->val >= 0);
+    if (int_hmap_find(&count, r->val)->val <= 1) {
+      continue;
+    }
+    term_t root = uf_model_builder_id_root(builder, function_id);
+    if (root != NULL_TERM && int_hmap_find(&roots, root)->val > 1) {
+      continue;
+    }
+    value_t v = make_fresh_function(&builder->maker, tau);
+    for (k = 0; v == null_value && k < card; ++ k) {
+      value_t object = vtbl_gen_object(vtbl, tau, k);
+      if (int_hmap_find(&count, object) == NULL) {
+        v = object;
+      }
+    }
+    if (v != null_value) {
+      int_hmap_find(&count, r->val)->val --;
+      uf_model_builder_count(&count, v);
+      r->val = v;
+    }
+  }
+  ivector_shrink(pending, j);
+
+  delete_int_hmap(&roots);
+  delete_int_hmap(&count);
+}
+
+// When the MCSAT solver returns sat, `yices_smt2` shall print, for
+// `get-model`, a model under which each assertion of the context is
+// true.
+//
+// Term t has no points, so its value is the base of its component, or a
+// fresh function, or a default function. Another function id of the same
+// type can end with that value, and two function ids are two different
+// values in the trail. Thus, the first time a term of an exact type has
+// no points, build all the function terms of that type, then give each
+// term with no points a value that no other function id of the type has.
+static
+value_t uf_model_builder_distinct_value(uf_model_builder_t* builder, term_t t,
+                                        int32_t function_id, type_t tau) {
+  int_hmap_pair_t* state;
+
+  ivector_push(&builder->distinct_pending, t);
+  state = int_hmap_get(&builder->distinct_state, tau);
+  if (state->val != 1) {
+    if (state->val < 0) {
+      state->val = 1;
+      uf_model_builder_build_type(builder, tau);
+      // the calls above can resize the map
+      int_hmap_get(&builder->distinct_state, tau)->val = 2;
+    }
+    uf_model_builder_pick_distinct_values(builder, tau);
+  }
+  // with state 1, the step of tau runs in an outer call and picks the value
+  // of t later
+  return int_hmap2_find(&builder->function_value, function_id, tau)->val;
 }
 
 static
@@ -2715,10 +3079,20 @@ void uf_model_builder_apply_model_diseqs(uf_model_builder_t* builder) {
     value_t lhs_value, rhs_value;
     value_t lhs_range_value, rhs_range_value;
 
+    // When the MCSAT solver returns sat, the model shall give different
+    // values to two array terms that an asserted disequality or a false
+    // equality atom in the MCSAT trail separates.
+    //
+    // An update at a fresh point on one array of a weak equivalence
+    // component breaks its weak equality with the other arrays of the
+    // component. The component base values and the store index values
+    // already separate such arrays.
     if (!uf_plugin_fun_model_diseq_entry_is_active(uf, entry) ||
         !uf_plugin_get_function_id(uf, entry->lhs, &lhs_id) ||
         !uf_plugin_get_function_id(uf, entry->rhs, &rhs_id) ||
-        lhs_id == rhs_id) {
+        lhs_id == rhs_id ||
+        weq_graph_get_root_term(&uf->weq_graph, entry->lhs) != NULL_TERM ||
+        weq_graph_get_root_term(&uf->weq_graph, entry->rhs) != NULL_TERM) {
       continue;
     }
 
@@ -2744,6 +3118,14 @@ void uf_model_builder_apply_model_diseqs(uf_model_builder_t* builder) {
     lhs_value = uf_model_builder_get_function_value(builder, entry->lhs);
     rhs_value = uf_model_builder_get_function_value(builder, entry->rhs);
     if (lhs_value == null_value || rhs_value == null_value) {
+      continue;
+    }
+
+    // When the value table evaluates to false the equality between the values of the two terms of a function
+    // disequality on the MCSAT trail, the MCSAT UF model builder shall not change the value of either term to
+    // separate the two terms.
+    // Another function value can already use the value of either term. An unknown result keeps the update.
+    if (is_false(builder->vtbl, vtbl_eval_eq(builder->vtbl, lhs_value, rhs_value))) {
       continue;
     }
 
@@ -2896,10 +3278,19 @@ void uf_model_builder_apply_search_diff_witnesses(uf_model_builder_t* builder) {
     value_t lhs_fun_value, rhs_fun_value;
     value_t lhs_app_value, rhs_app_value;
 
+    // When the MCSAT solver returns sat, the model shall give different
+    // values to two array terms that an asserted disequality or a false
+    // equality atom in the MCSAT trail separates.
+    //
+    // The witness selects of an array in a weak equivalence component are
+    // select terms of the component, so their values are in the array value
+    // already.
     if (!uf_plugin_fun_diseq_entry_is_active(uf, entry) ||
         !uf_plugin_get_function_id(uf, entry->lhs, &lhs_id) ||
         !uf_plugin_get_function_id(uf, entry->rhs, &rhs_id) ||
-        lhs_id == rhs_id) {
+        lhs_id == rhs_id ||
+        weq_graph_get_root_term(&uf->weq_graph, entry->lhs) != NULL_TERM ||
+        weq_graph_get_root_term(&uf->weq_graph, entry->rhs) != NULL_TERM) {
       continue;
     }
 
@@ -3100,9 +3491,29 @@ void uf_plugin_build_model(plugin_t* plugin, model_t* model) {
   uf_model_builder_construct(&builder, uf, vtbl);
   uf_model_builder_prepare(&builder);
 
-  // Build values for all top-level uninterpreted functions in the trail.
   uint32_t i;
   const ivector_t* trail_elements = &trail->elements;
+
+  // When the MCSAT solver returns sat, `yices_smt2` shall print, for
+  // `get-model`, a model under which each assertion of the context is
+  // true.
+  //
+  // With update terms, the array values must follow the weak equivalence
+  // graph, so that each store equality holds in the model.
+  if (weq_graph_build_model_graph(&uf->weq_graph, &builder.weq_selects,
+                                  &builder.weq_updates)) {
+    // The fresh values of the weak equivalence model must differ from the
+    // trail values. A fresh value maker only knows the values in the value
+    // table, so put all the trail values there first.
+    for (i = 0; i < trail_elements->size; ++ i) {
+      term_t x_term = variable_db_get_term(var_db, trail_elements->data[i]);
+      if (x_term != NULL_TERM && term_type_kind(terms, x_term) != FUNCTION_TYPE) {
+        (void) uf_plugin_get_term_value(uf, vtbl, x_term);
+      }
+    }
+  }
+
+  // Build values for all top-level uninterpreted functions in the trail.
   for (i = 0; i < trail_elements->size; ++ i) {
     variable_t x = trail_elements->data[i];
     term_t x_term = variable_db_get_term(var_db, x);

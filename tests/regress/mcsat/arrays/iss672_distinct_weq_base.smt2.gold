@@ -1,0 +1,30 @@
+sat
+((define-fun v0_0 () (_ BitVec 1) #b0)
+ (define-fun v0_1 () (_ BitVec 1) #b1)
+ (define-fun v0_2 () (_ BitVec 1) #b0)
+ (define-fun v1_0 () Bool false)
+ (define-fun v2_0 () (Array (_ BitVec 1) (_ BitVec 1)) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0))
+ (define-fun v2_1 () (Array (_ BitVec 1) (_ BitVec 1)) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0))
+ (define-fun v2_2 () (Array (_ BitVec 1) (_ BitVec 1)) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0))
+ (define-fun v2_3 () (Array (_ BitVec 1) (_ BitVec 1)) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1))
+ (define-fun v2_4 () (Array (_ BitVec 1) (_ BitVec 1)) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0))
+ (define-fun v3_0 () (Array (_ BitVec 1) (Array (_ BitVec 1) (_ BitVec 1)))
+   ((as const (Array (_ BitVec 1) (Array (_ BitVec 1) (_ BitVec 1)))) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0)))
+ (define-fun v3_1 () (Array (_ BitVec 1) (Array (_ BitVec 1) (_ BitVec 1)))
+   ((as const (Array (_ BitVec 1) (Array (_ BitVec 1) (_ BitVec 1)))) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0)))
+ (define-fun v4_0 () (Array (Array (_ BitVec 1) (_ BitVec 1)) (_ BitVec 1))
+   (store ((as const (Array (Array (_ BitVec 1) (_ BitVec 1)) (_ BitVec 1))) #b1) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0) #b0))
+ (define-fun
+   v4_2
+   ()
+   (Array (Array (_ BitVec 1) (_ BitVec 1)) (_ BitVec 1))
+   (store (store ((as const (Array (Array (_ BitVec 1) (_ BitVec 1)) (_ BitVec 1))) #b1) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0) #b0)
+          ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0))
+ (define-fun v4_3 () (Array (Array (_ BitVec 1) (_ BitVec 1)) (_ BitVec 1))
+   (store ((as const (Array (Array (_ BitVec 1) (_ BitVec 1)) (_ BitVec 1))) #b1) (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b1 #b0) #b0))
+ (define-fun
+   v4_4
+   ()
+   (Array (Array (_ BitVec 1) (_ BitVec 1)) (_ BitVec 1))
+   (store (store ((as const (Array (Array (_ BitVec 1) (_ BitVec 1)) (_ BitVec 1))) #b1) ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b0) #b0)
+          (store ((as const (Array (_ BitVec 1) (_ BitVec 1))) #b1) #b0 #b0) #b0)))

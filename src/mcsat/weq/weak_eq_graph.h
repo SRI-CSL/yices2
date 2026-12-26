@@ -91,4 +91,28 @@ bool weq_graph_is_all_assigned(weq_graph_t* weq);
 /** Check for array conflicts */
 void weq_graph_check_array_conflict(weq_graph_t* weq, ivector_t* conflict);
 
+/**
+ * Build the weak equivalence graph of the assigned array terms, for model
+ * construction. Puts the assigned select terms in select_terms and the
+ * assigned update terms in update_terms. Returns false, and leaves the
+ * graph and both vectors empty, when no update term is assigned or an
+ * array term has no value.
+ */
+bool weq_graph_build_model_graph(weq_graph_t* weq, ivector_t* select_terms,
+                                 ivector_t* update_terms);
+
+/**
+ * Return a term that identifies the weak equivalence component of arr in
+ * the graph of the last build, or NULL_TERM if arr has no node.
+ */
+term_t weq_graph_get_root_term(weq_graph_t* weq, term_t arr);
+
+/**
+ * Return a term that identifies the arrays that are weakly equal to arr at
+ * the index vector idx (of size n), in the graph of the last build, or
+ * NULL_TERM if arr has no node.
+ */
+term_t weq_graph_get_root_term_at(weq_graph_t* weq, term_t arr,
+                                  uint32_t n, const term_t* idx);
+
 #endif /* WEAK_EQ_GRAPH_H_ */
