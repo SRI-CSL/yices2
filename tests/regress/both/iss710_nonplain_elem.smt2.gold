@@ -1,0 +1,2 @@
+sat
+(((= (store (store C 0 x0) 1 u) (store (store C 0 u) 1 u)) true))

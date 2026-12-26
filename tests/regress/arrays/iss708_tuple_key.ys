@@ -1,0 +1,31 @@
+;; Issue #708: a function whose key is a tuple that holds an array. u is an
+;; update chain on g, and it maps each index to true, so u is equal to h,
+;; and (mk-tuple u 1) is equal to the key (mk-tuple h 1) of K.
+;;
+;; When the model evaluator evaluates an application of a function to an
+;; argument that is equal to a key of a mapping of that function in the
+;; model, the model evaluator shall return the value of that mapping.
+;;
+;; When get-value evaluates an equality between two arrays that have equal
+;; elements at each index, the model evaluator shall print true.
+;;
+;; While the model gives one result to each key value of an array whose index
+;; sort contains an array sort, when get-model, show-model or get-value prints
+;; the value of that array, the model printer shall print each key value at
+;; most one time.
+(define h::(-> bool bool))
+(define g::(-> bool bool))
+(define K::(-> (tuple (-> bool bool) int) int))
+(define F::(-> int (tuple (-> bool bool) int)))
+(assert (= (h true) true))
+(assert (= (h false) true))
+(assert (= (g true) false))
+(assert (= (g false) false))
+(assert (= (K (mk-tuple h 1)) 7))
+(check)
+(show-model)
+(define u::(-> bool bool) (update (update g (true) true) (false) true))
+(eval (K (mk-tuple u 1)))
+(eval (= (K (mk-tuple u 1)) 7))
+(eval ((update K ((mk-tuple u 1)) 9) (mk-tuple h 1)))
+(eval (= (update F (0) (mk-tuple u 1)) (update F (0) (mk-tuple h 1))))

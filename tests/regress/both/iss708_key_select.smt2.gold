@@ -1,0 +1,10 @@
+sat
+(((= (store c #b0 #b0) b) true))
+(((= (select a (store c #b0 #b0)) (select a b)) true))
+(((=> (= (store c #b0 #b0) b) (= (select a (store c #b0 #b0)) (select a b))) true))
+(((= (select (store a (store c #b0 #b0) #b1) b) #b1) true))
+(((=> (= (store c #b0 #b0) b) (= (select (store a (store c #b0 #b0) #b1) b) #b1)) true))
+(((ite (= (store c #b0 #b0) b) (= (select (store a (store c #b0 #b0) #b1) b) #b1) true) true))
+(((or (distinct (store c #b0 #b0) b) (= (select (store a (store c #b0 #b0) #b1) b) #b1)) true))
+(((=> (= (store c #b0 #b0) b) (= (store a (store c #b0 #b0) #b1) (store a b #b1))) true))
+(((=> (= (store c #b0 #b0) b) (= (select (store a b #b1) (store c #b0 #b0)) #b1)) true))

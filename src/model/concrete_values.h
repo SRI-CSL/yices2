@@ -533,6 +533,18 @@ extern value_t vtbl_mk_map(value_table_t *table, uint32_t n, value_t *a, value_t
  */
 extern value_t vtbl_mk_function(value_table_t *table, type_t tau, uint32_t n, value_t *a, value_t def);
 
+/*
+ * Check the mappings a[0 ... n-1] of a function of type tau that a caller
+ * of the API gives, before vtbl_mk_function:
+ * - put the arguments of each mapping in normal form
+ * - keep one mapping for equal arguments with equal results
+ * - return the new number of mappings in a, or -1 if two mappings have
+ *   equal arguments and results that are not known to be equal
+ *
+ * NOTE: array a is modified.
+ */
+extern int32_t vtbl_check_function_maps(value_table_t *table, type_t tau, uint32_t n, value_t *a);
+
 
 /*
  * Create (update f (a[0] ... a[n-1]) v)
