@@ -3,8 +3,10 @@
 ; v4_2 and (store v4_2 v0_1 v1_1) the same function id from the value cache of each term. The
 ; weak-equality check then explained an equality of the two terms with a new atom of that type.
 ; The random-decision seed in the options file selects this path. A change to the search can hide it.
-; When the UF plugin decides the value of a function term whose type is not equality sensitive, the UF
-; plugin shall pick a function id that no function term holds in the current trail.
+; When the UF plugin decides the value of a function term t whose type is not equality sensitive, the UF
+; plugin shall assign to t a function id such that, for each other term z in the equality-graph class
+; that holds that id before the assignment, the equality (= t z) is the true term or has an MCSAT
+; variable.
 (set-logic ALL)
 (declare-fun v0_0 () (_ BitVec 1))
 (declare-fun v0_1 () (_ BitVec 1))

@@ -992,14 +992,45 @@ bool uf_plugin_pick_active_function_id(uf_plugin_t* uf, term_t t, type_t tau, co
   return false;
 }
 
-/** True if a term holds the function id value in the current trail. */
+typedef struct {
+  uf_plugin_t* uf;
+  term_t t;
+  bool all_have_atoms;
+} uf_class_eq_atom_check_t;
+
+/** Stops the traversal at a class term z whose equality with check->t is not true and has no variable. */
 static
-bool uf_plugin_function_id_is_held(const uf_plugin_t* uf, const mcsat_value_t* value) {
+bool uf_plugin_class_term_eq_has_atom(term_t z, void* aux) {
+  uf_class_eq_atom_check_t* check = (uf_class_eq_atom_check_t*) aux;
+  term_t eq;
+
+  if (z == check->t) {
+    return true;
+  }
+  eq = mk_eq(check->uf->ctx->tm, check->t, z);
+  if (eq == true_term ||
+      (eq != false_term && variable_db_has_variable(check->uf->ctx->var_db, eq))) {
+    return true;
+  }
+  check->all_have_atoms = false;
+  return false;
+}
+
+/**
+ * True if, for each other term z in the equality-graph class of the function id value, the
+ * equality (= t z) is the true term or has an MCSAT variable. A value with no class is true.
+ */
+static
+bool uf_plugin_function_id_class_eqs_have_atoms(uf_plugin_t* uf, term_t t, const mcsat_value_t* value) {
   eq_node_id_t value_node;
+  uf_class_eq_atom_check_t check = { uf, t, true };
 
   value_node = eq_graph_value_id_if_exists(&uf->eq_graph, value);
-  return value_node != eq_node_null &&
-    eq_graph_function_value_rep(&uf->eq_graph, value_node) != NULL_TERM;
+  if (value_node != eq_node_null) {
+    eq_graph_foreach_value_class_term(&uf->eq_graph, value_node,
+                                      uf_plugin_class_term_eq_has_atom, &check);
+  }
+  return check.all_have_atoms;
 }
 
 static
@@ -1023,12 +1054,16 @@ bool uf_plugin_cached_function_id_is_allowed(uf_plugin_t* uf, term_t t, const pv
     return false;
   }
 
-  // When the UF plugin decides the value of a function term whose type is not equality sensitive,
-  // the UF plugin shall pick a function id that no function term holds in the current trail.
-  // A shared id merges two classes in the equality graph, and an explanation of that merge needs
-  // an equality atom of a type that is not equality sensitive.
+  // When the UF plugin decides the value of a function term t whose type is not equality
+  // sensitive, the UF plugin shall assign to t a function id such that, for each other term z in
+  // the equality-graph class that holds that id before the assignment, the equality (= t z) is
+  // the true term or has an MCSAT variable.
+  // A shared id merges two classes in the equality graph. An explanation of that merge uses the
+  // equality of two terms of the class. If that equality has no variable, the explanation makes a
+  // new atom of a type that is not equality sensitive. A fresh id has an empty class, so the
+  // decision can always fall back to a fresh id.
   if (!mcsat_branch_type_is_equality_sensitive(uf->ctx, key) &&
-      uf_plugin_function_id_is_held(uf, candidate)) {
+      !uf_plugin_function_id_class_eqs_have_atoms(uf, t, candidate)) {
     return false;
   }
 
