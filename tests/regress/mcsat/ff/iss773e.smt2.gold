@@ -1,0 +1,7 @@
+sat
+sat
+((x #f5m13))
+unsat
+sat
+sat
+((y #f3m7))

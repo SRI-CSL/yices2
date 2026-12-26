@@ -253,6 +253,7 @@ internal_header_tests :=         \
      test_context_delegate_stats \
      issue_414_mcsat             \
      test_model_clone_project    \
+     test_mcsat_uf_trail_scans   \
      type_table_gc
 
 $(internal_header_tests:%=$(objdir)/%.o) $(internal_header_tests:%=$(static_objdir)/%.o):  \

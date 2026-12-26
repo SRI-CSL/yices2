@@ -23,19 +23,33 @@ void init_assumption_table(assumption_table_t *table) {
 }
 
 /*
+ * Free the copies of the names
+ */
+static void free_assumption_names(assumption_table_t *table) {
+  uint32_t i;
+
+  for (i=0; i<table->nelems; i++) {
+    safe_free(table->data[i].name);
+  }
+}
+
+/*
  * Delete: free memory
  */
 void delete_assumption_table(assumption_table_t *table) {
+  free_assumption_names(table);
   safe_free(table->data);
   safe_free(table->index);
   table->data = NULL;
   table->index = NULL;
+  table->nelems = 0;
 }
 
 /*
  * Reset: empty the table.
  */
 void reset_assumption_table(assumption_table_t *table) {
+  free_assumption_names(table);
   safe_free(table->index);
   table->index = NULL;
   table->nelems = 0;
@@ -82,7 +96,20 @@ void assumption_table_add(assumption_table_t *table, term_t t, const char* name,
     extend_assumption_table(table);
   }
   assert(i < table->size);
-  table->data[i].name = name;
+  /*
+   * While the result of the last (check-sat-assuming ...) is unsat, when the
+   * SMT2 front end runs (get-unsat-assumptions), the SMT2 front end shall
+   * print each assumption of the unsat subset in the form that the
+   * (check-sat-assuming ...) command gave for it.
+   *
+   * While the result of the last (check-assuming ...) is unsat, when the
+   * Yices front end runs (show-unsat-assumptions), the Yices front end shall
+   * print each assumption of the unsat subset in the form that the
+   * (check-assuming ...) command gave for it.
+   *
+   * A name can be in term-stack memory that the next command uses again.
+   */
+  table->data[i].name = safe_strdup(name);
   table->data[i].term = t;
   table->data[i].polarity = polarity;
   table->nelems = i+1;

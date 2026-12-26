@@ -1,0 +1,3 @@
+sat
+((define-fun x () Real 1.0)
+ (define-fun p () Bool true))

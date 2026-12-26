@@ -238,6 +238,41 @@ void ff_plugin_process_fully_assigned_constraint(ff_plugin_t* ff, trail_token_t*
   }
 }
 
+/*
+ * Check whether the variable database has a variable of the finite field of lp_data
+ */
+static
+bool ff_plugin_lp_data_in_use(const ff_plugin_t *ff) {
+  const variable_db_t *var_db = ff->ctx->var_db;
+  bool in_use = false;
+  mpz_t order;
+
+  mpz_init(order);
+  for (variable_t x = 1; x < var_db->variable_to_term_map.size && !in_use; ++ x) {
+    if (variable_db_is_variable(var_db, x, false) && variable_db_is_finitefield(var_db, x)) {
+      type_t tau = term_type(ff->ctx->terms, variable_db_get_term(var_db, x));
+      q_get_mpz(ff_type_size(ff->ctx->types, tau), order);
+      in_use = lp_data_is_order(ff->lp_data, order);
+    }
+  }
+  mpz_clear(order);
+
+  return in_use;
+}
+
+/*
+ * Delete lp_data, the constraint db and the feasible-set db
+ */
+static
+void ff_plugin_delete_lp_data(ff_plugin_t *ff) {
+  ff_feasible_set_db_delete(ff->feasible_set_db);
+  poly_constraint_db_delete(ff->constraint_db);
+  lp_data_delete(ff->lp_data);
+  ff->feasible_set_db = NULL;
+  ff->constraint_db = NULL;
+  ff->lp_data = NULL;
+}
+
 static
 void ff_plugin_set_lp_data(ff_plugin_t *ff, term_t t) {
   type_t tau = term_type(ff->ctx->terms, t);
@@ -248,17 +283,40 @@ void ff_plugin_set_lp_data(ff_plugin_t *ff, term_t t) {
   const rational_t *order_q = ff_type_size(ff->ctx->types, tau);
   q_get_mpz(order_q, order);
 
+  /*
+   * While the FF plugin has a finite field and no MCSAT variable of that
+   * finite field exists, when the FF plugin receives a term over another
+   * finite field, the FF plugin shall solve the constraints of that term in
+   * the finite field of that term.
+   */
+  if (ff->lp_data && !lp_data_is_order(ff->lp_data, order) && !ff_plugin_lp_data_in_use(ff)) {
+    ff_plugin_delete_lp_data(ff);
+  }
+
   if (ff->lp_data) {
     assert(ff->constraint_db);
     if (!lp_data_is_order(ff->lp_data, order)) {
-      // currently only one finite field type is supported in MCSat
-      // an error is reported when two different finite field types are presented
+      /*
+       * While an MCSAT variable of the finite field of the FF plugin exists,
+       * if the FF plugin receives a term over another finite field, then the
+       * FF plugin shall raise the MCSAT unsupported-theory exception.
+       */
       longjmp(*ff->ctx->exception, MCSAT_EXCEPTION_UNSUPPORTED_THEORY);
     }
   } else {
     ff->lp_data = lp_data_new(order, ff->ctx);
     ff->constraint_db = poly_constraint_db_new(ff->lp_data);
     ff->feasible_set_db = ff_feasible_set_db_new(ff);
+
+    // Open the scopes that the context pushed before the first finite-field term
+    uint32_t open_scopes = 0;
+    if (ff->scope.push_size > 0) {
+      open_scopes = ff->scope.trace.size / ff->scope.push_size;
+    }
+    for (uint32_t i = 0; i < open_scopes; i++) {
+      lp_data_variable_order_push(ff->lp_data);
+      ff_feasible_set_db_push(ff->feasible_set_db);
+    }
   }
   mpz_clear(order);
 
@@ -937,31 +995,30 @@ static
 void ff_plugin_push(plugin_t* plugin) {
   ff_plugin_t* ff = (ff_plugin_t*) plugin;
 
-  if (ff->lp_data == NULL) {
-    return;
-  }
-
-  assert(ff->lp_data && ff->constraint_db && ff->feasible_set_db);
-
+  /*
+   * While an MCSAT context has no finite-field term, when the context
+   * pushes a scope, the FF plugin shall record that scope.
+   */
   scope_holder_push(&ff->scope,
                     &ff->trail_i,
                     &ff->processed_variables_size,
                     NULL);
 
-  lp_data_variable_order_push(ff->lp_data);
-  ff_feasible_set_db_push(ff->feasible_set_db);
+  if (ff->lp_data != NULL) {
+    assert(ff->constraint_db && ff->feasible_set_db);
+    lp_data_variable_order_push(ff->lp_data);
+    ff_feasible_set_db_push(ff->feasible_set_db);
+  }
 }
 
 static
 void ff_plugin_pop(plugin_t* plugin) {
   ff_plugin_t* ff = (ff_plugin_t*) plugin;
 
-  if (ff->lp_data == NULL) {
-    return;
-  }
-
-  assert(ff->lp_data && ff->constraint_db && ff->feasible_set_db);
-
+  /*
+   * When an MCSAT context pops a scope, the FF plugin shall remove the
+   * finite-field variables and constraints that it added in that scope.
+   */
   // Pop the scoped variables
   scope_holder_pop(&ff->scope,
                    &ff->trail_i,
@@ -969,7 +1026,9 @@ void ff_plugin_pop(plugin_t* plugin) {
                    NULL);
 
   // Pop the variable order and the lp model
-  lp_data_variable_order_pop(ff->lp_data);
+  if (ff->lp_data != NULL) {
+    lp_data_variable_order_pop(ff->lp_data);
+  }
 
   // Undo the processed variables
   while (ff->processed_variables.size > ff->processed_variables_size) {
@@ -988,9 +1047,10 @@ void ff_plugin_pop(plugin_t* plugin) {
     remove_iterator_destruct(&it);
   }
 
-  ff_feasible_set_db_pop(ff->feasible_set_db);
-
-  assert(ff_plugin_check_assignment(ff));
+  if (ff->lp_data != NULL) {
+    ff_feasible_set_db_pop(ff->feasible_set_db);
+    assert(ff_plugin_check_assignment(ff));
+  }
 }
 
 static

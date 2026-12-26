@@ -234,11 +234,10 @@ The directory should contain at least:
    $DELEGATE_PREFIX/include/ccadical.h
    $DELEGATE_PREFIX/include/kissat.h
 
-Use a CaDiCaL build whose ccadical.h declares
-ccadical_declare_one_more_variable. Some system CaDiCaL packages are too old
-for this Yices delegate interface; if in doubt, build CaDiCaL from current
-source with CXXFLAGS=-fPIC and install its libcadical.a and ccadical.h into
-the delegate staging directory.
+Use CaDiCaL 3.1.0 or later. The Yices configure script stops with an error
+when the CaDiCaL library is older. If in doubt, build CaDiCaL from the
+rel-3.1.0 tag with CFLAGS=-fPIC CXXFLAGS=-fPIC and install its libcadical.a
+and ccadical.h into the delegate staging directory.
 
 Then configure Yices with both delegate macros, the delegate library search
 path, the raw static delegate archive directory, and an installation prefix

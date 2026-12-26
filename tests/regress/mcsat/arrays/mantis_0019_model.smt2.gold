@@ -1,0 +1,90 @@
+sat
+((define-fun f0 ((x!0 Int) (x!1 Int)) Int (ite (and (= x!0 0) (= x!1 0)) 1 (ite (and (= x!0 1) (= x!1 0)) 0 (ite (and (= x!0 0) (= x!1 1)) 0 25))))
+ (define-fun
+   f1
+   ((x!0 (Array Int Int)) (x!1 (Array Int Int)))
+   (Array Int Int)
+   (ite
+    (and (= x!0 (store ((as const (Array Int Int)) 5) 0 0)) (= x!1 (store ((as const (Array Int Int)) 2) 0 (- 1))))
+    ((as const (Array Int Int)) 6)
+    (ite
+     (and (= x!0 (store ((as const (Array Int Int)) 2) 0 (- 1))) (= x!1 (store ((as const (Array Int Int)) 2) 0 (- 1))))
+     ((as const (Array Int Int)) 8)
+     (ite
+      (and (= x!0 (store ((as const (Array Int Int)) 2) 0 0)) (= x!1 (store ((as const (Array Int Int)) 2) 0 (- 1))))
+      (store ((as const (Array Int Int)) 10) 0 0)
+      (ite
+       (and (= x!0 ((as const (Array Int Int)) 6)) (= x!1 ((as const (Array Int Int)) 8)))
+       ((as const (Array Int Int)) 9)
+       (ite
+        (and (= x!0 (store ((as const (Array Int Int)) 5) 0 0)) (= x!1 ((as const (Array Int Int)) 6)))
+        ((as const (Array Int Int)) 24)
+        (ite
+         (and (= x!0 (store ((as const (Array Int Int)) 2) 0 (- 1))) (= x!1 ((as const (Array Int Int)) 24)))
+         ((as const (Array Int Int)) 11)
+         (ite
+          (and (= x!0 ((as const (Array Int Int)) 8)) (= x!1 (store ((as const (Array Int Int)) 2) 0 (- 1))))
+          ((as const (Array Int Int)) 12)
+          (ite
+           (and (= x!0 ((as const (Array Int Int)) 9)) (= x!1 (store ((as const (Array Int Int)) 2) 0 (- 1))))
+           ((as const (Array Int Int)) 13)
+           (ite
+            (and (= x!0 (store ((as const (Array Int Int)) 2) 0 (- 1))) (= x!1 (store ((as const (Array Int Int)) 5) 0 0)))
+            ((as const (Array Int Int)) 14)
+            (ite
+             (and (= x!0 ((as const (Array Int Int)) 6)) (= x!1 ((as const (Array Int Int)) 6)))
+             ((as const (Array Int Int)) 15)
+             (ite
+              (and (= x!0 (store ((as const (Array Int Int)) 2) 0 (- 1))) (= x!1 (store ((as const (Array Int Int)) 2) 0 0)))
+              ((as const (Array Int Int)) 15)
+              (ite
+               (and (= x!0 (store ((as const (Array Int Int)) 5) 0 0)) (= x!1 (store ((as const (Array Int Int)) 5) 0 0)))
+               ((as const (Array Int Int)) 16)
+               (ite
+                (and (= x!0 (store ((as const (Array Int Int)) 2) 0 0)) (= x!1 (store ((as const (Array Int Int)) 2) 0 0)))
+                ((as const (Array Int Int)) 17)
+                (ite
+                 (and (= x!0 (store ((as const (Array Int Int)) 2) 0 (- 1))) (= x!1 (store ((as const (Array Int Int)) 10) 0 0)))
+                 ((as const (Array Int Int)) 18)
+                 (ite
+                  (and (= x!0 (store ((as const (Array Int Int)) 2) 0 (- 1))) (= x!1 ((as const (Array Int Int)) 6)))
+                  ((as const (Array Int Int)) 19)
+                  (ite
+                   (and (= x!0 ((as const (Array Int Int)) 6)) (= x!1 (store ((as const (Array Int Int)) 2) 0 (- 1))))
+                   ((as const (Array Int Int)) 20)
+                   (ite (and (= x!0 ((as const (Array Int Int)) 15)) (= x!1 ((as const (Array Int Int)) 19))) ((as const (Array Int Int)) 21)
+                        ((as const (Array Int Int)) 23)))))))))))))))))))
+ (define-fun p0 ((x!0 Int) (x!1 Int) (x!2 Int)) Bool (ite (and (= x!0 22) (= x!1 0) (= x!2 0)) true (ite (and (= x!0 1) (= x!1 0) (= x!2 0)) true false)))
+ (define-fun
+   p1
+   ((x!0 (Array Int Int)))
+   Bool
+   (ite
+    (= x!0 ((as const (Array Int Int)) 7))
+    true
+    (ite
+     (= x!0 (store ((as const (Array Int Int)) 5) 0 0))
+     true
+     (ite
+      (= x!0 ((as const (Array Int Int)) 8))
+      true
+      (ite
+       (= x!0 (store ((as const (Array Int Int)) 10) 0 0))
+       true
+       (ite
+        (= x!0 (store ((as const (Array Int Int)) 2) 0 0))
+        true
+        (ite
+         (= x!0 ((as const (Array Int Int)) 12))
+         true
+         (ite
+          (= x!0 ((as const (Array Int Int)) 14))
+          true
+          (ite
+           (= x!0 ((as const (Array Int Int)) 16))
+           true
+           (ite (= x!0 ((as const (Array Int Int)) 17)) true
+                (ite (= x!0 ((as const (Array Int Int)) 19)) true (ite (= x!0 ((as const (Array Int Int)) 21)) true false))))))))))))
+ (define-fun v0 () Int 0)
+ (define-fun v1 () (Array Int Int) (store ((as const (Array Int Int)) 2) 0 (- 1)))
+ (define-fun v2 () (Array Int Int) (store ((as const (Array Int Int)) 5) 0 0)))

@@ -1,0 +1,27 @@
+; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
+; The UF plugin can put an Int array and a Real array in one class of the eq graph. The read-over-write check
+; of the weq graph then skipped each pair of an Int select and a Real select. Thus the model made the third
+; assertion false. z3 accepts the gold model.
+(set-option :produce-models true)
+(set-logic ALL)
+(declare-sort U 0)
+(declare-fun v0_0 () (_ BitVec 2))
+(declare-fun v0_1 () (_ BitVec 2))
+(declare-fun v1_0 () Bool)
+(declare-fun v1_1 () Bool)
+(declare-fun v2_2 () Int)
+(declare-fun v4_1 () Real)
+(declare-fun v5_0 () (Array (_ BitVec 2) Int))
+(declare-fun v5_2 () (Array (_ BitVec 2) Int))
+(declare-fun v6_0 () (Array (_ BitVec 2) Real))
+(declare-fun v6_1 () (Array (_ BitVec 2) Real))
+(declare-fun v6_2 () (Array (_ BitVec 2) Real))
+(declare-fun v7_0 () (Array (_ BitVec 2) Bool))
+(declare-fun v7_1 () (Array (_ BitVec 2) Bool))
+(declare-fun f0 ((Array (_ BitVec 2) Real) (Array (_ BitVec 2) Bool)) U)
+(assert (= (store v5_2 v0_0 v2_2) (ite v1_0 v5_2 v5_0)))
+(assert (and v1_1 (distinct (select v6_0 v0_0) v4_1 (select v6_2 v0_0))))
+(assert (= (f0 (store v6_0 v0_1 v4_1) (store v7_1 #b11 true)) (f0 v6_1 (store v7_0 #b11 false))))
+(assert (select v7_0 #b01))
+(check-sat)
+(get-model)

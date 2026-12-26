@@ -1,0 +1,15 @@
+;; Issue #759: a command between (check-assuming ...) and
+;; (show-unsat-assumptions) wrote its string over the name of an assumption.
+;; The echo command puts a string on the term stack.
+;;
+;; While the result of the last (check-assuming ...) is unsat, when the
+;; Yices front end runs (show-unsat-assumptions), the Yices front end shall
+;; print each assumption of the unsat subset in the form that the
+;; (check-assuming ...) command gave for it.
+(define p::bool)
+(define q::bool)
+(define t::bool)
+(assert (=> p q))
+(check-assuming p (not q) t)
+(echo "MARK1\n")
+(show-unsat-assumptions)

@@ -1252,8 +1252,11 @@ EXPORTED char *yices_error_string(void) {
 
 /*
  * Reset the internal term/types/pprod tables
+ * - the free variable collector caches sets by term index, and new terms
+ *   reuse the indices, so it is deleted too
  */
 void yices_reset_tables(void) {
+  delete_fvars();
   reset_term_manager(__yices_globals.manager);
   reset_term_table(__yices_globals.terms);
   reset_pprod_table(__yices_globals.pprods);
@@ -2540,6 +2543,25 @@ static bool check_good_vars_or_uninterpreted(term_manager_t *mngr, uint32_t n, c
   return true;
 }
 
+// Check that all terms of v are uninterpreted terms (not variables)
+// all elements of v must be good terms
+static bool check_good_uninterpreted(term_manager_t *mngr, uint32_t n, const term_t *v) {
+  term_table_t *tbl;
+  uint32_t i;
+
+  tbl = term_manager_get_terms(mngr);
+  for (i=0; i<n; i++) {
+    if (is_neg_term(v[i]) || term_kind(tbl, v[i]) != UNINTERPRETED_TERM) {
+      error_report_t *error = get_yices_error();
+      error->code = VARIABLE_REQUIRED;
+      error->term1 = v[i];
+      return false;
+    }
+  }
+
+  return true;
+}
+
 static bool mcsat_assumption_type_supported(type_table_t *types, type_t tau) {
   type_kind_t kind = type_kind(types, tau);
   uint32_t i;
@@ -3123,6 +3145,10 @@ EXPORTED type_t yices_function_type3(type_t tau1, type_t tau2, type_t tau3, type
  * Type variable with the given id
  */
 EXPORTED type_t yices_type_variable(uint32_t id) {
+  MT_PROTECT(type_t, __yices_globals.lock, _o_yices_type_variable(id));
+}
+
+type_t _o_yices_type_variable(uint32_t id) {
   return type_variable(__yices_globals.types, id);
 }
 
@@ -3133,6 +3159,10 @@ EXPORTED type_t yices_type_variable(uint32_t id) {
  * return -1 if there's an error or the macro id otherwise
  */
 EXPORTED int32_t yices_type_constructor(const char *name, uint32_t n) {
+  MT_PROTECT(int32_t, __yices_globals.lock, _o_yices_type_constructor(name, n));
+}
+
+int32_t _o_yices_type_constructor(const char *name, uint32_t n) {
   char *clone;
 
   if (! check_macro_arity(n)) {
@@ -3152,6 +3182,10 @@ EXPORTED int32_t yices_type_constructor(const char *name, uint32_t n) {
  * return -1 if there's an error or the macro id otherwise
  */
 EXPORTED int32_t yices_type_macro(const char *name, uint32_t n, type_t *vars, type_t body) {
+  MT_PROTECT(int32_t, __yices_globals.lock, _o_yices_type_macro(name, n, vars, body));
+}
+
+int32_t _o_yices_type_macro(const char *name, uint32_t n, type_t *vars, type_t body) {
   char *clone;
 
   if (! check_macro_arity(n) ||
@@ -3168,6 +3202,23 @@ EXPORTED int32_t yices_type_macro(const char *name, uint32_t n, type_t *vars, ty
 
 
 /*
+ * Get the descriptor of macro or constructor cid
+ * - if cid is not the id of a macro or constructor that has not been deleted,
+ *   store the error report and return NULL
+ */
+static type_macro_t *get_good_macro(type_table_t *tbl, int32_t cid) {
+  type_macro_t *macro;
+
+  macro = type_macro(tbl, cid);
+  if (macro == NULL) {
+    error_report_t *error = get_yices_error();
+    error->code = INVALID_MACRO;
+    error->badval = cid;
+  }
+  return macro;
+}
+
+/*
  * Instance of a macro or constructor
  * - cid = constructor or macro id
  * - n = number of arguments
@@ -3176,13 +3227,14 @@ EXPORTED int32_t yices_type_macro(const char *name, uint32_t n, type_t *vars, ty
  * return NULL_TYPE if there's an error
  */
 EXPORTED type_t yices_instance_type(int32_t cid, uint32_t n, type_t tau[]) {
+  MT_PROTECT(type_t, __yices_globals.lock, _o_yices_instance_type(cid, n, tau));
+}
+
+type_t _o_yices_instance_type(int32_t cid, uint32_t n, type_t tau[]) {
   type_macro_t *macro;
 
-  macro = type_macro(__yices_globals.types, cid);
+  macro = get_good_macro(__yices_globals.types, cid);
   if (macro == NULL) {
-    error_report_t *error = get_yices_error();
-    error->code = INVALID_MACRO;
-    error->badval = cid;
     return NULL_TYPE;
   }
 
@@ -3207,6 +3259,10 @@ EXPORTED type_t yices_instance_type(int32_t cid, uint32_t n, type_t tau[]) {
  * - return -1 if there's no macro or constructor with that name
  */
 EXPORTED int32_t yices_get_macro_by_name(const char *name) {
+  MT_PROTECT(int32_t, __yices_globals.lock, _o_yices_get_macro_by_name(name));
+}
+
+int32_t _o_yices_get_macro_by_name(const char *name) {
   return get_type_macro_by_name(__yices_globals.types, name);
 }
 
@@ -3216,15 +3272,26 @@ EXPORTED int32_t yices_get_macro_by_name(const char *name) {
  * - no change if no such mapping exists
  */
 EXPORTED void yices_remove_type_macro_name(const char *name) {
+  MT_PROTECT_VOID(__yices_globals.lock, _o_yices_remove_type_macro_name(name));
+}
+
+void _o_yices_remove_type_macro_name(const char *name) {
   remove_type_macro_name(__yices_globals.types, name);
 }
 
 /*
  * Remove a macro with the given id
- * - id must be a valid macro index (non-negative)
+ * - report an error INVALID_MACRO if id is not the id of a macro or
+ *   constructor that has not been deleted
  */
 EXPORTED void yices_delete_type_macro(int32_t id) {
-  delete_type_macro(__yices_globals.types, id);
+  MT_PROTECT_VOID(__yices_globals.lock, _o_yices_delete_type_macro(id));
+}
+
+void _o_yices_delete_type_macro(int32_t id) {
+  if (get_good_macro(__yices_globals.types, id) != NULL) {
+    delete_type_macro(__yices_globals.types, id);
+  }
 }
 
 
@@ -9892,10 +9959,10 @@ EXPORTED smt_status_t yices_check_context_with_assumptions(context_t *ctx, const
 
 /*
  * Check that all terms in array t[0 ... n-1] are valid and that they are all
- * uninterpreted or variables.
+ * uninterpreted terms.
  */
 static bool _o_good_terms_for_check_with_model(uint32_t n, const term_t t[]) {
-  return check_good_terms(__yices_globals.manager, n, t) && check_good_vars_or_uninterpreted(__yices_globals.manager, n, t);
+  return check_good_terms(__yices_globals.manager, n, t) && check_good_uninterpreted(__yices_globals.manager, n, t);
 }
 
 static bool good_terms_for_check_with_model(uint32_t n, const term_t t[]) {
@@ -9918,7 +9985,7 @@ static bool _o_good_assumption_terms_for_mcsat(uint32_t n, const term_t t[]) {
  * Check context with model
  * - param = parameter for check sat (or NULL for default parameters)
  * - mdl = a model
- * - t = array of n variables or uninterpred terms
+ * - t = array of n uninterpreted terms
  *
  * This checks ctx /\ t[0] = val(mdl, t[0]) /\ .... /\ t[n-1] = val(mdl, t[n-1])
  */
@@ -9931,6 +9998,10 @@ static smt_status_t _o_yices_check_context_with_model(context_t *ctx, const para
     return YICES_STATUS_ERROR;
   }
 
+  // While the context has the MCSAT solver, if a term in the array of
+  // `yices_check_context_with_model` is a valid term that is not an
+  // uninterpreted term, then `yices_check_context_with_model` shall return
+  // `YICES_STATUS_ERROR` with the error code `MCSAT_ERROR_ASSUMPTION_TERM_NOT_SUPPORTED`.
   if (! _o_good_assumption_terms_for_mcsat(n, t)) {
     // Normalize the error code: VARIABLE_REQUIRED (set by the
     // term-shape check) becomes MCSAT_ERROR_ASSUMPTION_TERM_NOT_SUPPORTED,
@@ -10002,7 +10073,7 @@ EXPORTED smt_status_t yices_check_context_with_model(context_t *ctx, const param
  * Check context with model and hint
  * - param = parameter for check sat (or NULL for default parameters)
  * - mdl = a model
- * - t = array of n variables or uninterpred terms
+ * - t = array of n uninterpreted terms
  * - m = number of terms that are asserted to be equal to their model values,
  *       the remaining are treated as hints
  *
@@ -10018,6 +10089,10 @@ static smt_status_t _o_yices_check_context_with_model_and_hint(context_t *ctx, c
     return YICES_STATUS_ERROR;
   }
 
+  // While the context has the MCSAT solver, if a term in the array of
+  // `yices_check_context_with_model_and_hint` is a valid term that is not an
+  // uninterpreted term, then `yices_check_context_with_model_and_hint` shall return
+  // `YICES_STATUS_ERROR` with the error code `MCSAT_ERROR_ASSUMPTION_TERM_NOT_SUPPORTED`.
   if (! _o_good_assumption_terms_for_mcsat(n, t)) {
     // See note in _o_yices_check_context_with_model.
     if (yices_error_code() == VARIABLE_REQUIRED) {
@@ -10093,6 +10168,10 @@ EXPORTED smt_status_t yices_mcsat_set_fixed_var_order(context_t *ctx, uint32_t n
     return YICES_STATUS_ERROR;
   }
 
+  // While the context has the MCSAT solver, if a term in the array of
+  // `yices_mcsat_set_fixed_var_order` is a valid term that is not an
+  // uninterpreted term, then `yices_mcsat_set_fixed_var_order` shall return
+  // `YICES_STATUS_ERROR` with the error code `VARIABLE_REQUIRED`.
   if (! good_terms_for_check_with_model(n, t)) {
     set_error_code(VARIABLE_REQUIRED);
     return YICES_STATUS_ERROR;
@@ -10115,6 +10194,10 @@ EXPORTED smt_status_t yices_mcsat_set_initial_var_order(context_t *ctx, uint32_t
     return YICES_STATUS_ERROR;
   }
 
+  // While the context has the MCSAT solver, if a term in the array of
+  // `yices_mcsat_set_initial_var_order` is a valid term that is not an
+  // uninterpreted term, then `yices_mcsat_set_initial_var_order` shall return
+  // `YICES_STATUS_ERROR` with the error code `VARIABLE_REQUIRED`.
   if (! good_terms_for_check_with_model(n, t)) {
     set_error_code(VARIABLE_REQUIRED);
     return YICES_STATUS_ERROR;
