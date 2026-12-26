@@ -1,6 +1,8 @@
 ; When the MCSAT solver returns sat, `yices_smt2` shall print, for `get-model`, a model under which each assertion of the context is true.
 ; In the MCSAT trail, v2_0 and v2_4 have the same value. The read-over-write check skipped a select on v2_4,
 ; because v2_4 is only an argument of f2. The gold model was checked with z3.
+; The options file adds --incremental. Without that option, the pre-check of yices_smt2 finds that the
+; default model satisfies the assertion, and the MCSAT solver does not run.
 (set-option :produce-models true)
 (set-logic ALL)
 (declare-fun v1_0 () Bool)
