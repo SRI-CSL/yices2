@@ -258,7 +258,7 @@ int main(void) {
 
   if (!ok) {
     printf("FAILED\n");
-    return 1;
+    return 2; // run_test.sh reads exit code 1 as a skip
   }
   printf("PASSED\n");
   return 0;
