@@ -1,0 +1,5 @@
+sat
+((define-fun a () (Array (_ BitVec 2) (_ BitVec 1)) (store ((as const (Array (_ BitVec 2) (_ BitVec 1))) #b1) #b10 #b0))
+ (define-fun b () (Array (_ BitVec 2) (_ BitVec 1)) (store (store ((as const (Array (_ BitVec 2) (_ BitVec 1))) #b1) #b00 #b0) #b10 #b0))
+ (define-fun p () Bool true)
+ (define-fun c () (Array (_ BitVec 2) (_ BitVec 1)) (store ((as const (Array (_ BitVec 2) (_ BitVec 1))) #b0) #b00 #b1)))
