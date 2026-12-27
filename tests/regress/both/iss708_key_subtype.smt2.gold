@@ -1,0 +1,6 @@
+sat
+(((select a ki) 9))
+(((select a (store kr false 1.0)) 9))
+(((select a (store ki true 1)) 9))
+(((= (select a (store kr false 1.0)) 9) true))
+(((= ki (store kr false 1.0)) true))

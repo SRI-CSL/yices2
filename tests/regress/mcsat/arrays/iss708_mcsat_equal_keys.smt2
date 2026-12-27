@@ -1,0 +1,35 @@
+; Before #706, the MCSAT model builder gave two array terms with different function ids the same value.
+; With the keys in normal form (#708), the second update replaced the first mapping, and the printed model
+; broke two assertions. The gold model was checked with z3.
+;
+; While the model of yices2 master satisfies all assertions, when check-sat returns sat, yices_smt2 shall
+; print a model that satisfies all assertions.
+(set-option :produce-models true)
+(set-logic ALL)
+(declare-fun v0 () (Array (Array (Array Bool Bool) Bool) Int))
+(declare-fun v1 () (Array (Array (Array Bool Bool) Bool) Int))
+(declare-fun v2 () (Array (Array Bool Bool) (Array Bool Bool)))
+(declare-fun v3 () (Array (Array Bool Bool) (Array Bool Bool)))
+(declare-fun v4 () (Array (Array Bool Bool) (Array Bool Bool)))
+(declare-fun v5 () (Array (Array Bool Bool) Bool))
+(declare-fun v6 () (Array (Array Bool Bool) Bool))
+(declare-fun v7 () (Array (Array Bool Bool) Bool))
+(declare-fun v8 () (Array (Array Bool Bool) Int))
+(declare-fun v9 () (Array (Array Bool Bool) Int))
+(declare-fun v10 () (Array (Array Bool Bool) Int))
+(declare-fun v11 () (Array Bool (Array (Array Bool Bool) Int)))
+(declare-fun v12 () (Array Bool (Array (Array Bool Bool) Int)))
+(declare-fun v13 () (Array Bool (Array (Array Bool Bool) Int)))
+(declare-fun v14 () (Array Bool Bool))
+(declare-fun v15 () (Array Bool Bool))
+(declare-fun v18 () Bool)
+(declare-fun v19 () Bool)
+(declare-fun v20 () Int)
+(declare-fun v21 () Int)
+(declare-fun v22 () Real)
+(assert v18)
+(assert (select v6 v15))
+(assert (=> (xor (= v6 (ite (= (store v10 v15 v21) (ite (= (ite (= v15 v14) v20 v20) v21) v9 v8)) v7 v5)) v19) (xor (< v22 v21) (distinct v11 (store v13 v19 v10)))))
+(assert (or (distinct v3 v3 v2) (= v8 (store v10 (ite (< (select v9 v15) (select v1 v7)) v15 v15) (ite (distinct (store v15 v18 true) (ite (= (ite (distinct (store v12 v18 v8) (ite (distinct (ite (= (ite (= v0 v0) v3 v4) (ite (= v5 (ite (= (ite (= (store v11 v19 v9) v12) v3 v2) v2) v7 v6)) v4 v4)) v3 v3) v4) v12 v13) v12) v13 v13) (ite (< (select v10 v14) (+ v20 3)) v11 v11)) v14 v14) (select v2 v15)) v20 v21)))))
+(check-sat)
+(get-model)

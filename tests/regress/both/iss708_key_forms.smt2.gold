@@ -1,0 +1,3 @@
+sat
+(((select a (store d false false)) #b1))
+(((select a (store c true true)) #b1))

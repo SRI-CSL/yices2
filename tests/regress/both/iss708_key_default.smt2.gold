@@ -1,0 +1,2 @@
+sat
+(((select a (store k (store c true true) #b1)) #b0))

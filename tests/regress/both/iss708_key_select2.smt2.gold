@@ -1,0 +1,6 @@
+sat
+(((= c b) true))
+(((= (select aa c) (select aa b)) true))
+(((select (store aa c #b1) b) #b1))
+(((=> (= c b) (= (select (store aa c #b1) b) #b1)) true))
+(((=> (= c b) (= (select aa c) (select aa b))) true))

@@ -1,0 +1,7 @@
+sat
+(((= (store a #b0 #b0) b) true))
+(((distinct (store a #b0 #b0) b) false))
+(((= (store a #b0 #b0) (store b #b1 #b0)) false))
+(((= (store a #b0 #b0) a) false))
+(((distinct (store a #b0 #b0) a (store b #b1 #b0)) true))
+(((= (store a #b0 #b0) b) true))

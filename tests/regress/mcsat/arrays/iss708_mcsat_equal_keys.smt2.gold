@@ -1,0 +1,68 @@
+sat
+((define-fun v0 () (Array (Array (Array Bool Bool) Bool) Int) ((as const (Array (Array (Array Bool Bool) Bool) Int)) 0))
+ (define-fun v1 () (Array (Array (Array Bool Bool) Bool) Int) ((as const (Array (Array (Array Bool Bool) Bool) Int)) 0))
+ (define-fun
+   v2
+   ()
+   (Array (Array Bool Bool) (Array Bool Bool))
+   (store ((as const (Array (Array Bool Bool) (Array Bool Bool))) ((as const (Array Bool Bool)) false)) (store ((as const (Array Bool Bool)) true) false false)
+          (store ((as const (Array Bool Bool)) true) false false)))
+ (define-fun v3 () (Array (Array Bool Bool) (Array Bool Bool)) ((as const (Array (Array Bool Bool) (Array Bool Bool))) ((as const (Array Bool Bool)) false)))
+ (define-fun v4 () (Array (Array Bool Bool) (Array Bool Bool)) ((as const (Array (Array Bool Bool) (Array Bool Bool))) ((as const (Array Bool Bool)) false)))
+ (define-fun
+   v5
+   ()
+   (Array (Array Bool Bool) Bool)
+   (store (store ((as const (Array (Array Bool Bool) Bool)) true) ((as const (Array Bool Bool)) false) false)
+          (store ((as const (Array Bool Bool)) true) false false) false))
+ (define-fun v6 () (Array (Array Bool Bool) Bool)
+   (store ((as const (Array (Array Bool Bool) Bool)) false) (store ((as const (Array Bool Bool)) true) false false) true))
+ (define-fun v7 () (Array (Array Bool Bool) Bool)
+   (store ((as const (Array (Array Bool Bool) Bool)) false) (store ((as const (Array Bool Bool)) true) false false) true))
+ (define-fun
+   v8
+   ()
+   (Array (Array Bool Bool) Int)
+   (store (store ((as const (Array (Array Bool Bool) Int)) 1) (store ((as const (Array Bool Bool)) true) false false) 0) ((as const (Array Bool Bool)) true)
+          (- 1)))
+ (define-fun
+   v9
+   ()
+   (Array (Array Bool Bool) Int)
+   (store (store ((as const (Array (Array Bool Bool) Int)) 1) (store ((as const (Array Bool Bool)) true) false false) 0) ((as const (Array Bool Bool)) true)
+          (- 1)))
+ (define-fun
+   v10
+   ()
+   (Array (Array Bool Bool) Int)
+   (store (store ((as const (Array (Array Bool Bool) Int)) 1) (store ((as const (Array Bool Bool)) true) false false) 0) ((as const (Array Bool Bool)) true)
+          (- 1)))
+ (define-fun
+   v11
+   ()
+   (Array Bool (Array (Array Bool Bool) Int))
+   (store
+    ((as const (Array Bool (Array (Array Bool Bool) Int)))
+     (store (store ((as const (Array (Array Bool Bool) Int)) 1) (store ((as const (Array Bool Bool)) true) false false) 0) ((as const (Array Bool Bool)) true)
+            (- 1)))
+    true
+    ((as const (Array (Array Bool Bool) Int)) 3)))
+ (define-fun v12 () (Array Bool (Array (Array Bool Bool) Int))
+   ((as const (Array Bool (Array (Array Bool Bool) Int))) ((as const (Array (Array Bool Bool) Int)) 0)))
+ (define-fun
+   v13
+   ()
+   (Array Bool (Array (Array Bool Bool) Int))
+   (store
+    ((as const (Array Bool (Array (Array Bool Bool) Int)))
+     (store (store ((as const (Array (Array Bool Bool) Int)) 1) (store ((as const (Array Bool Bool)) true) false false) 0) ((as const (Array Bool Bool)) true)
+            (- 1)))
+    false
+    (store ((as const (Array (Array Bool Bool) Int)) 6) ((as const (Array Bool Bool)) true) 0)))
+ (define-fun v14 () (Array Bool Bool) (store ((as const (Array Bool Bool)) true) false false))
+ (define-fun v15 () (Array Bool Bool) (store ((as const (Array Bool Bool)) true) false false))
+ (define-fun v18 () Bool true)
+ (define-fun v19 () Bool true)
+ (define-fun v20 () Int 0)
+ (define-fun v21 () Int 0)
+ (define-fun v22 () Real 0.0))

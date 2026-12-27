@@ -1,0 +1,43 @@
+;; Issue #708: tuples that hold arrays. u is an update chain on g, and it
+;; maps each index to true, so u is equal to h. gi and gr map each index
+;; to 1, so gi is equal to gr.
+;;
+;; When get-value evaluates an equality between two tuples that have equal
+;; elements at each position, the model evaluator shall print true.
+;;
+;; When get-value evaluates an equality between two tuples that have
+;; elements that are not equal at one position or more, the model
+;; evaluator shall print false.
+;;
+;; When get-value evaluates a distinct term on tuples, two of which have
+;; equal elements at each position, the model evaluator shall print false.
+;;
+;; When get-value evaluates a distinct term on tuples that have elements
+;; that are not equal at one position or more for each pair, the model
+;; evaluator shall print true.
+;;
+;; While the printed model satisfies all assertions, when get-value
+;; evaluates a term for which yices2 master prints the value of that term
+;; in the printed model, the model evaluator shall print a value that is
+;; equal to that value.
+(define h::(-> bool bool))
+(define g::(-> bool bool))
+(define gi::(-> bool int))
+(define gr::(-> bool real))
+(assert (= (h true) true))
+(assert (= (h false) true))
+(assert (= (g true) false))
+(assert (= (g false) false))
+(assert (= (gi true) 1))
+(assert (= (gi false) 1))
+(assert (= (gr true) 1))
+(assert (= (gr false) 1))
+(check)
+(define u::(-> bool bool) (update (update g (true) true) (false) true))
+(eval (= (mk-tuple u 1) (mk-tuple h 1)))
+(eval (=> (= u h) (= (mk-tuple u 1) (mk-tuple h 1))))
+(eval (= (mk-tuple gi 1) (mk-tuple gr 1)))
+(eval (= (mk-tuple u 1) (mk-tuple g 1)))
+(eval (= (mk-tuple u 1) (mk-tuple h 2)))
+(eval (distinct (mk-tuple u 1) (mk-tuple h 1) (mk-tuple g 1)))
+(eval (distinct (mk-tuple u 1) (mk-tuple g 1) (mk-tuple g 2)))

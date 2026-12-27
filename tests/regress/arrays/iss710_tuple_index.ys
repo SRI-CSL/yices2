@@ -1,0 +1,22 @@
+;; Issue #710: equality between a function and an update chain, with a tuple
+;; index type.
+;;
+;; When get-value evaluates an equality between two arrays that have equal
+;; elements at each index, the model evaluator shall print true.
+;;
+;; The assertions fix f and g at each index, and u sets each index of g to 1,
+;; so u is equal to f in each model.
+(define-type T (tuple bool bool))
+(define f::(-> T int))
+(define g::(-> T int))
+(assert (= (f (mk-tuple true true)) 1))
+(assert (= (f (mk-tuple true false)) 1))
+(assert (= (f (mk-tuple false true)) 1))
+(assert (= (f (mk-tuple false false)) 1))
+(assert (= (g (mk-tuple true true)) 2))
+(assert (= (g (mk-tuple true false)) 2))
+(assert (= (g (mk-tuple false true)) 2))
+(assert (= (g (mk-tuple false false)) 2))
+(define u::(-> T int) (update (update (update (update g ((mk-tuple true true)) 1) ((mk-tuple true false)) 1) ((mk-tuple false true)) 1) ((mk-tuple false false)) 1))
+(check)
+(eval (= u f))
