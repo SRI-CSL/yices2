@@ -1386,7 +1386,14 @@ bool weq_graph_array_read_over_write_check(weq_graph_t* weq, ivector_t* conflict
             ctx_trace_printf(weq->ctx, ">3 Array conflict END 3\n");
           }
 
-          assert(conflict->size > 1);
+          /*
+           * When the read-over-write check of the MCSAT array solver finds a
+           * conflict that has one term, the read-over-write check shall report
+           * that conflict to its caller.
+           * The disequality of two distinct constant indices is a true term,
+           * so the conflict can hold only select_diseq.
+           */
+          assert(conflict->size > 0);
           (*weq->stats.array_update2_axioms) ++;
 
           goto done;
