@@ -88,6 +88,9 @@ The deletion procedure uses the following parameter.
   +---------------------+-------------+-----------------------------------------+
   | r-interval          | Integer     | Interval factor for the reduction bound |
   +---------------------+-------------+-----------------------------------------+
+  | rephase-interval    | Integer     | Conflicts between rephasing steps       |
+  |                     |             | (0 disables rephasing)                  |
+  +---------------------+-------------+-----------------------------------------+
   | clause-decay        | Float       | Clause activity decay                   |
   |                     |             | (must be between 0.0 and 1.0)           |
   +---------------------+-------------+-----------------------------------------+

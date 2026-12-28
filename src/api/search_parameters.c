@@ -46,6 +46,11 @@
 #define DEFAULT_R_INITIAL_THRESHOLD   300
 #define DEFAULT_R_INTERVAL    25
 
+/*
+ * Default rephasing interval (in conflicts, 0 = no rephasing)
+ */
+#define DEFAULT_REPHASE_INTERVAL 1000
+
 
 /*
  * The default SMT parameters are copied from smt_core.h
@@ -123,6 +128,7 @@ static const param_t default_settings = {
 
   DEFAULT_R_INITIAL_THRESHOLD,
   DEFAULT_R_INTERVAL,
+  DEFAULT_REPHASE_INTERVAL,
 
   DEFAULT_VAR_DECAY,
   DEFAULT_RANDOMNESS,
@@ -180,6 +186,7 @@ typedef enum param_key {
   // clause deletion heuristic
   PARAM_R_INITIAL_THRESHOLD,
   PARAM_R_INTERVAL,
+  PARAM_REPHASE_INTERVAL,
   // branching heuristic
   PARAM_VAR_DECAY,
   PARAM_RANDOMNESS,
@@ -247,6 +254,7 @@ static const char *const param_key_names[NUM_PARAM_KEYS] = {
   "r-interval",
   "random-seed",
   "randomness",
+  "rephase-interval",
   "simplex-adjust",
   "simplex-prop",
   "tclause-size",
@@ -285,6 +293,7 @@ static const int32_t param_code[NUM_PARAM_KEYS] = {
   PARAM_R_INTERVAL,
   PARAM_RANDOM_SEED,
   PARAM_RANDOMNESS,
+  PARAM_REPHASE_INTERVAL,
   PARAM_SIMPLEX_ADJUST,
   PARAM_SIMPLEX_PROP,
   PARAM_TCLAUSE_SIZE,
@@ -748,6 +757,26 @@ int32_t params_set_field(param_t *parameters, const char *key, const char *value
     }
     break;
   }
+
+  /*
+   * When a caller passes the name `rephase-interval` and a decimal string of an integer
+   * from 0 to 4294967295 to `yices_set_param`, `yices_set_param` shall set
+   * `rephase-interval` of the record to that integer.
+   *
+   * When a caller passes the name `rephase-interval` and a decimal string of an integer
+   * from 0 to 4294967295 to `yices_set_param`, `yices_set_param` shall return 0.
+   *
+   * If a caller passes the name `rephase-interval` and a string that is not a decimal
+   * integer from 0 to 4294967295 to `yices_set_param`, then `yices_set_param` shall
+   * return -1.
+   *
+   * If a caller passes the name `rephase-interval` and a string that is not a decimal
+   * integer from 0 to 4294967295 to `yices_set_param`, then `yices_set_param` shall
+   * set the error code to `CTX_INVALID_PARAMETER_VALUE`.
+   */
+  case PARAM_REPHASE_INTERVAL:
+    r = set_uint32_param(value, &parameters->rephase_interval);
+    break;
 
   case PARAM_VAR_DECAY:
     r = set_double_param(value, &parameters->var_decay, 0.0, 1.0);

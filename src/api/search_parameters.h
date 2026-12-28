@@ -119,6 +119,12 @@ struct param_s {
   uint32_t r_interval;
 
   /*
+   * Rephasing: the SAT core resets its saved phases every
+   * rephase_interval conflicts. The value 0 disables rephasing.
+   */
+  uint32_t rephase_interval;
+
+  /*
    * SMT Core parameters:
    * - randomness and var_decay are used by the branching heuristic
    *   the default branching mode uses the cached polarity in smt_core.
