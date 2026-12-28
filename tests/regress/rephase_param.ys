@@ -1,0 +1,7 @@
+;; When a Yices script runs `(set-param rephase-interval N)` with an integer N from 0 to 2147483647, yices shall set the current value of `rephase-interval` to N.
+;; When a Yices script runs `(show-param rephase-interval)`, yices shall print `rephase-interval:`, padding spaces, and the current value as a decimal integer.
+(show-param rephase-interval)
+(set-param rephase-interval 0)
+(show-param rephase-interval)
+(set-param rephase-interval 7)
+(show-param rephase-interval)

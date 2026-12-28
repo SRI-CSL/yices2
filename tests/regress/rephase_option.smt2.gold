@@ -1,0 +1,8 @@
+1000
+0
+7
+(error "in (set-option :yices-rephase-interval ...): integer required")
+7
+(error "in (set-option :yices-rephase-interval ...): integer required")
+7
+sat

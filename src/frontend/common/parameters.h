@@ -45,6 +45,7 @@ typedef enum yices_param {
   // clause deletion heuristic
   PARAM_R_INITIAL_THRESHOLD,
   PARAM_R_INTERVAL,
+  PARAM_REPHASE_INTERVAL,
   // branching heuristic
   PARAM_VAR_DECAY,
   PARAM_RANDOMNESS,

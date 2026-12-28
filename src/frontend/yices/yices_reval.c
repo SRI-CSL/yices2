@@ -1281,6 +1281,15 @@ static void show_param(yices_param_t p, uint32_t n) {
     show_pos32_param(param2string[p], parameters.r_interval, n);
     break;
 
+  /*
+   * When a Yices script runs `(show-param rephase-interval)`, yices shall
+   * print `rephase-interval:`, padding spaces, and the current value as a
+   * decimal integer.
+   */
+  case PARAM_REPHASE_INTERVAL:
+    show_pos32_param(param2string[p], parameters.rephase_interval, n);
+    break;
+
   case PARAM_VAR_DECAY:
     show_float_param(param2string[p], parameters.var_decay, n);
     break;
@@ -1675,6 +1684,18 @@ static void yices_setparam_cmd(const char *param, const param_val_t *val) {
   case PARAM_R_INTERVAL:
     if (param_val_to_pos32(param, val, &n, &reason)) {
       parameters.r_interval = n;
+      print_ok();
+    }
+    break;
+
+  /*
+   * When a Yices script runs `(set-param rephase-interval N)` with an
+   * integer N from 0 to 2147483647, yices shall set the current value of
+   * `rephase-interval` to N.
+   */
+  case PARAM_REPHASE_INTERVAL:
+    if (param_val_to_nonneg32(param, val, &n, &reason)) {
+      parameters.rephase_interval = n;
       print_ok();
     }
     break;

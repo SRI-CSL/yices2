@@ -5419,6 +5419,15 @@ static bool yices_get_option(smt2_globals_t *g, yices_param_t p) {
     print_uint32_value(g->parameters.r_interval);
     break;
 
+  /*
+   * When an SMT-LIB 2 script runs `(get-option :yices-rephase-interval)`,
+   * yices_smt2 shall print the current value of `rephase-interval` as a
+   * decimal integer on its own line.
+   */
+  case PARAM_REPHASE_INTERVAL:
+    print_uint32_value(g->parameters.rephase_interval);
+    break;
+
   case PARAM_VAR_DECAY:
     print_float_value(g->parameters.var_decay);
     break;
@@ -6084,6 +6093,25 @@ static void yices_set_option(smt2_globals_t *g, const char *param, const param_v
   case PARAM_R_INTERVAL:
     if (param_val_to_pos32(param, val, &n, &reason)) {
       SET_USER_PARAM(g, r_interval, n);
+    }
+    break;
+
+  /*
+   * When an SMT-LIB 2 script sets `:yices-rephase-interval` to an integer
+   * from 0 to 2147483647, yices_smt2 shall set the current value of
+   * `rephase-interval` to that integer.
+   *
+   * If an SMT-LIB 2 script sets `:yices-rephase-interval` to a value that
+   * is not an integer from 0 to 2147483647, then yices_smt2 shall print an
+   * `(error ...)` response.
+   *
+   * If an SMT-LIB 2 script sets `:yices-rephase-interval` to a value that
+   * is not an integer from 0 to 2147483647, then yices_smt2 shall keep the
+   * previous value of `rephase-interval`.
+   */
+  case PARAM_REPHASE_INTERVAL:
+    if (param_val_to_nonneg32(param, val, &n, &reason)) {
+      SET_USER_PARAM(g, rephase_interval, n);
     }
     break;
 

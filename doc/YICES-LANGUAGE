@@ -706,6 +706,7 @@ The following parameters can be set using (set-param ...) and examined using (sh
     r-initial-threshold  Integer	Initial threshold for clause deletion
     r-interval          Integer	Interval for increasing the deletion threshold
     clause-decay        Float	Clause activity decay (must be between 0.0 and 1.0)
+    rephase-interval    Integer	Conflicts between rephasing steps (0 disables rephasing)
 
 
     To control clause deletion, Yices uses a similar strategy as CaDiCaL.
