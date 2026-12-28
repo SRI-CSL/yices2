@@ -2718,10 +2718,42 @@ static void bvfactor_const(bvfactor_buffer_t *b, bvconst_term_t *c, uint32_t d) 
   bvfactor_buffer_mulconst(b, c->data, d);
 }
 
-static void bvfactor_shl(term_table_t *tbl, bvfactor_buffer_t *b, composite_term_t *shl, uint32_t d) {
-  // shl is (bvshl x y) = x * 2^y
-  get_factors(tbl, b, shl->arg[0], d);
-  get_exponents(tbl, b, shl->arg[1], d);
+/*
+ * Requirements:
+ * - `try_bitvector_factoring` shall report two bit-vector terms as equal
+ *   only if the two terms are equal for every value of their variables.
+ * - `assert_factored_inequality` shall assert only a disequality that
+ *   holds for every value of the variables where the asserted disequality
+ *   holds.
+ * - When `factor_bvterm` factors a product whose only `bvshl` factor has
+ *   exponent 1, `factor_bvterm` shall put the shifted term in the product
+ *   and the shift amount in the exponent.
+ *
+ * t is (bvshl x y) = x * 2^y, where y is a natural number.
+ *
+ * The exponent buffer reduces its coefficients modulo 2^n, and the
+ * rebuilt term (bvshl p e) reads e modulo 2^n. But 2^e mod 2^n is
+ * not periodic in e: it is 0 for every e >= n. So we keep the
+ * exponent equal to 0 or to a single term y with coefficient 1.
+ * Then the exponents compare correctly and (bvshl p y) rebuilds
+ * p * 2^y exactly.
+ *
+ * When d > 1 or the exponent already holds a term, t is an opaque
+ * factor. We add y before we factor x, so a shift inside x is also
+ * an opaque factor.
+ */
+static void bvfactor_shl(term_table_t *tbl, bvfactor_buffer_t *b, term_t t, uint32_t d) {
+  composite_term_t *shl;
+
+  // b may not be normalized here, but the exponent never gets a
+  // zero monomial, so this test is exact.
+  if (d == 1 && bvfactor_buffer_exponent_is_zero(b)) {
+    shl = bvshl_term_desc(tbl, t);
+    get_exponents(tbl, b, shl->arg[1], 1);
+    get_factors(tbl, b, shl->arg[0], 1);
+  } else {
+    bvfactor_buffer_mul(b, t, d);
+  }
 }
 
 static void bvfactor_pprod(term_table_t *tbl, bvfactor_buffer_t *b, term_t t, uint32_t d) {
@@ -2797,7 +2829,7 @@ static void get_factors(term_table_t *tbl, bvfactor_buffer_t *b, term_t t, uint3
     break;
 
   case BV_SHL:
-    bvfactor_shl(tbl, b, bvshl_term_desc(tbl, t), d);
+    bvfactor_shl(tbl, b, t, d);
     break;
 
   case POWER_PRODUCT:
