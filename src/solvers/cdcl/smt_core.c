@@ -6412,30 +6412,47 @@ void smt_rephase(smt_core_t *s) {
   /*
    * When the DPLL(T) core rephases, the DPLL(T) core shall apply the phase type at
    * position k mod 8 of the cycle inverted, best, flip, best, random, best, original, best.
-   *
-   * Inverted: the saved phase of each unassigned variable becomes true.
-   * Flip: the saved phase of each unassigned variable is inverted.
-   * Random: pseudo-random from the core PRNG, so the same seed gives the same phases.
-   * Original: the saved phase of each unassigned variable becomes false.
-   * Best: each unassigned variable that has a best phase takes it.
    */
   n = s->nvars;
   for (x=0; x<n; x++) {
     if (!bval_is_undef(s->value[x])) continue;
     switch (s->stats.rephases % 8) {
     case 0:
+      /*
+       * When the DPLL(T) core applies the inverted type, the DPLL(T) core shall set the
+       * saved phase of each unassigned variable to true.
+       */
       phase = 1;
       break;
     case 2:
+      /*
+       * When the DPLL(T) core applies the flip type, the DPLL(T) core shall invert the
+       * saved phase of each unassigned variable.
+       */
       phase = (s->value[x] & 1) ^ 1;
       break;
     case 4:
-      phase = random_uint32(s) & 1;
+      /*
+       * When the DPLL(T) core applies the random type, the DPLL(T) core shall set the
+       * saved phase of each unassigned variable to a pseudo-random value, such that two
+       * cores with the same random seed and the same history set the same phases.
+       *
+       * The low bit of the PRNG alternates, so use the top bit.
+       */
+      phase = random_uint32(s) >> 31;
       break;
     case 6:
+      /*
+       * When the DPLL(T) core applies the original type, the DPLL(T) core shall set the
+       * saved phase of each unassigned variable to false.
+       */
       phase = 0;
       break;
     default:
+      /*
+       * When the DPLL(T) core applies the best type, the DPLL(T) core shall set the saved
+       * phase of each unassigned variable that has a best phase to that best phase.
+       */
       phase = s->best_phase[x];
       break;
     }

@@ -475,6 +475,36 @@ static void test_rephase_random_same_seed(void) {
   yices_free_context(ctx2);
 }
 
+static void test_rephase_random_not_alternating(void) {
+  context_t *ctx;
+  smt_core_t *core;
+  bvar_t x[32];
+  uint32_t i;
+  bool same;
+
+  ctx = new_ctx();
+  core = ctx->core;
+  for (i=0; i<32; i++) {
+    x[i] = create_boolean_variable(core);
+  }
+  core->stats.rephases = 4;
+
+  /*
+   * When the DPLL(T) core applies the random type, the DPLL(T) core shall set the saved
+   * phase of each unassigned variable to a pseudo-random value, such that two cores with
+   * the same random seed and the same history set the same phases.
+   *
+   * The low bit of the core PRNG alternates, so the phases must not alternate.
+   */
+  smt_rephase(core);
+  same = false;
+  for (i=0; i+1<32; i++) {
+    if ((core->value[x[i]] & 1) == (core->value[x[i+1]] & 1)) same = true;
+  }
+  assert(same);
+  yices_free_context(ctx);
+}
+
 static void test_rephase_limit(void) {
   context_t *ctx;
   smt_core_t *core;
@@ -527,16 +557,16 @@ static void test_try_rephase_boundary(void) {
    * rephase limit, the DPLL(T) core shall rephase before the next decision of the search.
    */
   core->stats.conflicts = 100;
-  smt_try_rephase(core);
+  assert(!smt_try_rephase(core));
   assert(core->stats.rephases == 0);
   core->stats.conflicts = 101;
-  smt_try_rephase(core);
+  assert(smt_try_rephase(core));
   assert(core->stats.rephases == 1);
 
   /* While `rephase-interval` is 0, the DPLL(T) core shall not rephase. */
   core->rephase_interval = 0;
   core->stats.conflicts = 1000000;
-  smt_try_rephase(core);
+  assert(!smt_try_rephase(core));
   assert(core->stats.rephases == 1);
   yices_free_context(ctx);
 }
@@ -703,6 +733,7 @@ int main(void) {
   test_rephase_best_partial();
   test_rephase_assigned_kept();
   test_rephase_random_same_seed();
+  test_rephase_random_not_alternating();
   test_rephase_limit();
   test_rephase_limit_no_overflow();
   test_try_rephase_boundary();

@@ -1752,11 +1752,15 @@ extern void smt_rephase(smt_core_t *s);
  * rephase limit, the DPLL(T) core shall rephase before the next decision of the search.
  *
  * While `rephase-interval` is 0, the DPLL(T) core shall not rephase.
+ *
+ * Return true if it rephased: the caller must propagate before the next decision.
  */
-static inline void smt_try_rephase(smt_core_t *s) {
+static inline bool smt_try_rephase(smt_core_t *s) {
   if (s->rephase_interval > 0 && s->stats.conflicts > s->rephase_limit) {
     smt_rephase(s);
+    return true;
   }
+  return false;
 }
 
 

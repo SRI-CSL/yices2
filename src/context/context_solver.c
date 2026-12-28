@@ -170,7 +170,10 @@ static void search(smt_core_t *core, uint32_t conflict_bound, uint64_t *reduce_t
 
   smt_process(core);
   while (smt_status(core) == YICES_STATUS_SEARCHING && num_conflicts(core) <= max_conflicts) {
-    smt_try_rephase(core);
+    if (smt_try_rephase(core)) {
+      smt_process(core);
+      continue;
+    }
 
     // reduce heuristic
     try_reduce_heuristic(core, reduce_threshold, r_interval);
@@ -215,7 +218,10 @@ static void luby_search(smt_core_t *core, uint32_t conflict_bound, uint64_t *red
   max_conflicts = num_conflicts(core) + conflict_bound;
   smt_bounded_process(core, max_conflicts);
   while (smt_status(core) == YICES_STATUS_SEARCHING && num_conflicts(core) < max_conflicts) {
-    smt_try_rephase(core);
+    if (smt_try_rephase(core)) {
+      smt_bounded_process(core, max_conflicts);
+      continue;
+    }
 
     // reduce heuristic
     try_reduce_heuristic(core, reduce_threshold, r_interval);
@@ -265,7 +271,10 @@ static void special_search(smt_core_t *core, uint32_t conflict_bound, uint64_t *
   max_conflicts = num_conflicts(core) + conflict_bound;
   smt_process(core);
   while (smt_status(core) == YICES_STATUS_SEARCHING && num_conflicts(core) <= max_conflicts) {
-    smt_try_rephase(core);
+    if (smt_try_rephase(core)) {
+      smt_process(core);
+      continue;
+    }
 
     // reduce heuristic
     try_reduce_heuristic(core, reduce_threshold, r_interval);
