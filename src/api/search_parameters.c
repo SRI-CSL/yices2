@@ -62,6 +62,12 @@
 
 /*
  * Reset the saved phases after an unsat search
+ *
+ * `yices_new_param_record` shall set `unsat-phase-reset` to true in the
+ * new record.
+ *
+ * `yices_default_params_for_context` shall set `unsat-phase-reset` to
+ * true in the record.
  */
 #define DEFAULT_UNSAT_PHASE_RESET true
 
