@@ -42,6 +42,7 @@ typedef enum yices_param {
   PARAM_C_FACTOR,
   PARAM_D_THRESHOLD,
   PARAM_D_FACTOR,
+  PARAM_UNSAT_PHASE_RESET,
   // clause deletion heuristic
   PARAM_R_INITIAL_THRESHOLD,
   PARAM_R_INTERVAL,

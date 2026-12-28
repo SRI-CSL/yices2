@@ -1257,6 +1257,18 @@ static void show_param(yices_param_t p, uint32_t n) {
     show_bool_param(param2string[p], parameters.fast_restart, n);
     break;
 
+  /*
+   * When a Yices script runs `(show-param unsat-phase-reset)`, yices shall
+   * print `unsat-phase-reset:`, then spaces up to the value column that the
+   * other parameters use, then the current value as `true` or `false`.
+   *
+   * When a Yices script runs `(show-params)`, yices shall print one line for
+   * `unsat-phase-reset` in the format of `(show-param unsat-phase-reset)`.
+   */
+  case PARAM_UNSAT_PHASE_RESET:
+    show_bool_param(param2string[p], parameters.unsat_phase_reset, n);
+    break;
+
   case PARAM_C_THRESHOLD:
     show_pos32_param(param2string[p], parameters.c_threshold, n);
     break;
@@ -1633,6 +1645,17 @@ static void yices_setparam_cmd(const char *param, const param_val_t *val) {
   case PARAM_FAST_RESTARTS:
     if (param_val_to_bool(param, val, &tt, &reason)) {
       parameters.fast_restart = tt;
+      print_ok();
+    }
+    break;
+
+  /*
+   * When a Yices script runs `(set-param unsat-phase-reset B)` with B `true`
+   * or `false`, yices shall set the current value of `unsat-phase-reset` to B.
+   */
+  case PARAM_UNSAT_PHASE_RESET:
+    if (param_val_to_bool(param, val, &tt, &reason)) {
+      parameters.unsat_phase_reset = tt;
       print_ok();
     }
     break;
