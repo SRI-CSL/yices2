@@ -170,6 +170,8 @@ static void search(smt_core_t *core, uint32_t conflict_bound, uint64_t *reduce_t
 
   smt_process(core);
   while (smt_status(core) == YICES_STATUS_SEARCHING && num_conflicts(core) <= max_conflicts) {
+    smt_try_rephase(core);
+
     // reduce heuristic
     try_reduce_heuristic(core, reduce_threshold, r_interval);
 
@@ -213,6 +215,8 @@ static void luby_search(smt_core_t *core, uint32_t conflict_bound, uint64_t *red
   max_conflicts = num_conflicts(core) + conflict_bound;
   smt_bounded_process(core, max_conflicts);
   while (smt_status(core) == YICES_STATUS_SEARCHING && num_conflicts(core) < max_conflicts) {
+    smt_try_rephase(core);
+
     // reduce heuristic
     try_reduce_heuristic(core, reduce_threshold, r_interval);
 
@@ -261,6 +265,8 @@ static void special_search(smt_core_t *core, uint32_t conflict_bound, uint64_t *
   max_conflicts = num_conflicts(core) + conflict_bound;
   smt_process(core);
   while (smt_status(core) == YICES_STATUS_SEARCHING && num_conflicts(core) <= max_conflicts) {
+    smt_try_rephase(core);
+
     // reduce heuristic
     try_reduce_heuristic(core, reduce_threshold, r_interval);
 
@@ -462,6 +468,7 @@ static void context_set_search_parameters(context_t *ctx, const param_t *params)
   core = ctx->core;
   set_randomness(core, params->randomness);
   set_random_seed(core, params->random_seed);
+  core->rephase_interval = params->rephase_interval;
   set_var_decay_factor(core, params->var_decay);
   set_clause_decay_factor(core, params->clause_decay);
   if (params->cache_tclauses) {

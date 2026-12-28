@@ -765,6 +765,7 @@ typedef struct checkpoint_stack_s {
  */
 typedef struct dpll_stats_s {
   uint32_t restarts;         // number of restarts
+  uint32_t rephases;         // number of rephases in the current search
   uint32_t simplify_calls;   // number of calls to simplify_clause_database
   uint32_t reduce_calls;     // number of calls to reduce_learned_clause_set
   uint32_t remove_calls;     // number of calls to remove_irrelevant_learned_clauses
@@ -1004,6 +1005,8 @@ typedef struct smt_core_s {
   ivector_t binary_clauses;  // Keeps a copy of binary clauses added at base_levels>0
 
   uint32_t best_height;  // best trail height of the current search
+  uint32_t rephase_interval;  // conflicts between rephases (0 = no rephasing)
+  uint64_t rephase_limit;     // a rephase is due when conflicts exceed this
 
   /* Variable-indexed arrays (of size vsize) */
   uint8_t *value;
@@ -1736,6 +1739,25 @@ extern void implied_literal(smt_core_t *s, literal_t l, antecedent_t a);
  * - s->status must be SEARCHING
  */
 extern void smt_restart(smt_core_t *s);
+
+
+/*
+ * Rephase: backtrack to the base level, then reset the saved phases of
+ * the unassigned variables, according to the type stats.rephases % 8
+ */
+extern void smt_rephase(smt_core_t *s);
+
+/*
+ * While `rephase-interval` is greater than 0, when the conflict count exceeds the
+ * rephase limit, the DPLL(T) core shall rephase before the next decision of the search.
+ *
+ * While `rephase-interval` is 0, the DPLL(T) core shall not rephase.
+ */
+static inline void smt_try_rephase(smt_core_t *s) {
+  if (s->rephase_interval > 0 && s->stats.conflicts > s->rephase_limit) {
+    smt_rephase(s);
+  }
+}
 
 
 /*

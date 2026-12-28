@@ -1279,6 +1279,7 @@ static inline void reset_checkpoint_stack(checkpoint_stack_t *stack) {
  */
 static void init_statistics(dpll_stats_t *stat) {
   stat->restarts = 0;
+  stat->rephases = 0;
   stat->simplify_calls = 0;
   stat->reduce_calls = 0;
   stat->remove_calls = 0;
@@ -1582,6 +1583,8 @@ void init_smt_core(smt_core_t *s, uint32_t n, void *th,
   s->value[const_bvar] = VAL_TRUE;
   s->best_phase[const_bvar] = NO_BEST_PHASE;
   s->best_height = 0;
+  s->rephase_interval = 0;
+  s->rephase_limit = 0;
   set_bit(s->mark, const_bvar);
   assert(literal_value(s, true_literal) == VAL_TRUE &&
 	 literal_value(s, false_literal) == VAL_FALSE);
@@ -6104,6 +6107,10 @@ void start_search(smt_core_t *s, uint32_t n, const literal_t *a) {
   s->status = YICES_STATUS_SEARCHING;
   /* When a search starts, the DPLL(T) core shall set the best trail height to 0. */
   s->best_height = 0;
+  /* When a search starts, the DPLL(T) core shall set the rephase limit to `rephase-interval`. */
+  s->rephase_limit = s->rephase_interval;
+  /* When a search starts, the DPLL(T) core shall set k to 0. */
+  s->stats.rephases = 0;
   s->inconsistent = false;
   s->theory_conflict = false;
   s->conflict = NULL;
@@ -6384,6 +6391,70 @@ static void full_restart(smt_core_t *s) {
   if (s->cp_flag) {
     purge_all_dynamic_atoms(s);
   }
+}
+
+/*
+ * Rephase (not counted as a restart)
+ */
+void smt_rephase(smt_core_t *s) {
+  uint32_t x, n;
+  uint8_t phase;
+
+  /*
+   * When the DPLL(T) core rephases above the base level, the DPLL(T) core shall
+   * backtrack itself and the theory solver to the base level before it changes a
+   * saved phase.
+   */
+  if (s->base_level < s->decision_level) {
+    full_restart(s);
+  }
+
+  /*
+   * When the DPLL(T) core rephases, the DPLL(T) core shall apply the phase type at
+   * position k mod 8 of the cycle inverted, best, flip, best, random, best, original, best.
+   *
+   * Inverted: the saved phase of each unassigned variable becomes true.
+   * Flip: the saved phase of each unassigned variable is inverted.
+   * Random: pseudo-random from the core PRNG, so the same seed gives the same phases.
+   * Original: the saved phase of each unassigned variable becomes false.
+   * Best: each unassigned variable that has a best phase takes it.
+   */
+  n = s->nvars;
+  for (x=0; x<n; x++) {
+    if (!bval_is_undef(s->value[x])) continue;
+    switch (s->stats.rephases % 8) {
+    case 0:
+      phase = 1;
+      break;
+    case 2:
+      phase = (s->value[x] & 1) ^ 1;
+      break;
+    case 4:
+      phase = random_uint32(s) & 1;
+      break;
+    case 6:
+      phase = 0;
+      break;
+    default:
+      phase = s->best_phase[x];
+      break;
+    }
+    if (phase != NO_BEST_PHASE) {
+      s->value[x] = phase;
+    }
+  }
+
+  /* When the DPLL(T) core applies the best type, the DPLL(T) core shall set the best trail height to 0. */
+  if (s->stats.rephases % 2 == 1) {
+    s->best_height = 0;
+  }
+
+  /*
+   * When the DPLL(T) core rephases, the DPLL(T) core shall set the rephase limit to the
+   * conflict count plus `rephase-interval` × (k + 1), where k counts this rephase.
+   */
+  s->stats.rephases ++;
+  s->rephase_limit = s->stats.conflicts + (uint64_t) s->rephase_interval * (s->stats.rephases + 1);
 }
 
 /*
