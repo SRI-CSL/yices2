@@ -373,6 +373,16 @@ static void solve(smt_core_t *core, const param_t *params, uint32_t n, const lit
 
   reduce_threshold = params->r_initial_threshold;
 
+  /*
+   * While `unsat-phase-reset` is true in the parameters of a check and the
+   * last core start on the context was a search that ended UNSAT, when that
+   * check starts a search, `solve()` shall set the saved phase of each
+   * unassigned Boolean variable to false.
+   */
+  if (params->unsat_phase_reset && core->last_search_unsat) {
+    smt_reset_phases(core);
+  }
+
   // initialize then do a propagation + simplification step.
   start_search(core, n, a);
   trace_start(core);
@@ -442,6 +452,7 @@ static void solve(smt_core_t *core, const param_t *params, uint32_t n, const lit
     }
   }
 
+  core->last_search_unsat = (smt_status(core) == YICES_STATUS_UNSAT);
   trace_done(core);
 }
 
