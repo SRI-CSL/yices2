@@ -5395,6 +5395,15 @@ static bool yices_get_option(smt2_globals_t *g, yices_param_t p) {
     print_boolean_value(g->parameters.fast_restart);
     break;
 
+  /*
+   * When an SMT-LIB 2 script runs `(get-option :yices-unsat-phase-reset)`,
+   * yices_smt2 shall print the current value of `unsat-phase-reset` as `true`
+   * or `false` on its own line.
+   */
+  case PARAM_UNSAT_PHASE_RESET:
+    print_boolean_value(g->parameters.unsat_phase_reset);
+    break;
+
   case PARAM_C_THRESHOLD:
     print_uint32_value(g->parameters.c_threshold);
     break;
@@ -6048,6 +6057,25 @@ static void yices_set_option(smt2_globals_t *g, const char *param, const param_v
   case PARAM_FAST_RESTARTS:
     if (param_val_to_bool(param, val, &tt, &reason)) {
       SET_USER_PARAM(g, fast_restart, tt);
+    }
+    break;
+
+  /*
+   * When an SMT-LIB 2 script sets `:yices-unsat-phase-reset` to `true` or
+   * `false`, yices_smt2 shall set the current value of `unsat-phase-reset` to
+   * that value.
+   *
+   * If an SMT-LIB 2 script sets `:yices-unsat-phase-reset` to a value other
+   * than `true` or `false`, then yices_smt2 shall print an `(error ...)`
+   * response.
+   *
+   * If an SMT-LIB 2 script sets `:yices-unsat-phase-reset` to a value other
+   * than `true` or `false`, then yices_smt2 shall keep the previous value of
+   * `unsat-phase-reset`.
+   */
+  case PARAM_UNSAT_PHASE_RESET:
+    if (param_val_to_bool(param, val, &tt, &reason)) {
+      SET_USER_PARAM(g, unsat_phase_reset, tt);
     }
     break;
 

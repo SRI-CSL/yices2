@@ -1,0 +1,7 @@
+;; When a Yices script runs `(set-param unsat-phase-reset B)` with B `true` or `false`, yices shall set the current value of `unsat-phase-reset` to B.
+;; When a Yices script runs `(show-param unsat-phase-reset)`, yices shall print `unsat-phase-reset:`, then spaces up to the value column that the other parameters use, then the current value as `true` or `false`.
+(show-param unsat-phase-reset)
+(set-param unsat-phase-reset false)
+(show-param unsat-phase-reset)
+(set-param unsat-phase-reset true)
+(show-param unsat-phase-reset)

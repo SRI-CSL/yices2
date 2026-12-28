@@ -176,6 +176,18 @@ as decision variable, then it is assigned the cached value (i.e., the last value
 assigned to *x*). At the beginning of the search, *x* may not have had a value yet.
 In this case, the decision is to set *x* to  false.
 
+The cache can be reset between searches:
+
+  +----------------+-------------+----------------------------------------------+
+  | Parameter	   | Type        |  Meaning                                     |
+  | Name           |             |                                              |
+  +================+=============+==============================================+
+  | unsat-phase-   | Boolean     | Before a search that follows a search that   |
+  | reset          |             | ended unsat, set the cached value of each    |
+  |                |             | unassigned Boolean variable to false         |
+  |                |             | (default: true)                              |
+  +----------------+-------------+----------------------------------------------+
+
 Delegating to the theory solver means asking the theory solver to
 evaluate the atom attached to *x* in the current model then branching
 accordingly. This is supported by the egraph and by the Simplex

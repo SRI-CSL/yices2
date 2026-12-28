@@ -1470,6 +1470,12 @@ void init_smt_core(smt_core_t *s, uint32_t n, void *th,
   s->th_ctrl = *ctrl; // make a full copy
   s->th_smt = *smt;   // ditto
   s->bool_only = false;
+  /*
+   * While no core start occurred on the context since `yices_new_context` or
+   * `yices_reset_context`, when a check starts a search, `solve()` shall keep
+   * the saved phase of each Boolean variable.
+   */
+  s->last_search_unsat = false;
 
   s->status = YICES_STATUS_IDLE;
 
@@ -1681,6 +1687,12 @@ void reset_smt_core(smt_core_t *s) {
   clause_t **cl;
 
   s->status = YICES_STATUS_IDLE;
+  /*
+   * While no core start occurred on the context since `yices_new_context` or
+   * `yices_reset_context`, when a check starts a search, `solve()` shall keep
+   * the saved phase of each Boolean variable.
+   */
+  s->last_search_unsat = false;
 
   // reset buffers
   ivector_reset(&s->buffer);
@@ -6092,6 +6104,12 @@ void start_search(smt_core_t *s, uint32_t n, const literal_t *a) {
   s->assumption_index = 0;
   s->assumptions = a;
   s->bad_assumption = null_literal;
+  /*
+   * While the last core start on the context was a delegate check,
+   * `precheck_context`, or a DIMACS export, when a check starts a search,
+   * `solve()` shall keep the saved phase of each Boolean variable.
+   */
+  s->last_search_unsat = false;
 
   /*
    * Allow theory solver to do whatever initializations it needs
@@ -6379,6 +6397,22 @@ void smt_restart(smt_core_t *s) {
   s->stats.restarts ++;
   if (s->base_level < s->decision_level) {
     full_restart(s);
+  }
+}
+
+
+/*
+ * Set the saved phase of every unassigned variable to false
+ */
+void smt_reset_phases(smt_core_t *s) {
+  bvar_t x;
+
+  assert(s->status == YICES_STATUS_IDLE && s->decision_level == s->base_level);
+
+  for (x=0; x<s->nvars; x++) {
+    if (bvar_is_unassigned(s, x)) {
+      s->value[x] = VAL_UNDEF_FALSE;
+    }
   }
 }
 

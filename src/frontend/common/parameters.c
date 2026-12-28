@@ -91,6 +91,7 @@ static const char * const param_names[NUM_PARAMETERS] = {
   "simplex-adjust",
   "simplex-prop",
   "tclause-size",
+  "unsat-phase-reset",
   "var-decay",
   "var-elim",
 };
@@ -169,6 +170,7 @@ static const yices_param_t param_code[NUM_PARAMETERS] = {
   PARAM_SIMPLEX_ADJUST,
   PARAM_SIMPLEX_PROP,
   PARAM_TCLAUSE_SIZE,
+  PARAM_UNSAT_PHASE_RESET,
   PARAM_VAR_DECAY,
   PARAM_VAR_ELIM,
 };

@@ -990,6 +990,9 @@ typedef struct smt_core_s {
   const literal_t *assumptions;
   literal_t bad_assumption;
 
+  /* Phase reset after UNSAT */
+  bool last_search_unsat;     // last start_search was a search that ended UNSAT
+
   /* Auxiliary buffers for conflict resolution */
   ivector_t buffer;
   ivector_t buffer2;
@@ -1733,6 +1736,13 @@ extern void implied_literal(smt_core_t *s, literal_t l, antecedent_t a);
  * - s->status must be SEARCHING
  */
 extern void smt_restart(smt_core_t *s);
+
+
+/*
+ * Set the saved phase of every unassigned variable to false
+ * - s->status must be IDLE and s->decision_level must be s->base_level
+ */
+extern void smt_reset_phases(smt_core_t *s);
 
 
 /*

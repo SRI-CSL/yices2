@@ -145,6 +145,12 @@ struct param_s {
   sat_delegate_t delegate;
 
   /*
+   * If unsat_phase_reset is true, the SAT core resets its saved phases
+   * after a search that returns unsat.
+   */
+  bool     unsat_phase_reset;
+
+  /*
    * EGRAPH PARAMETERS
    *
    * Control of the Ackermann lemmas

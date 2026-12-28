@@ -1,0 +1,8 @@
+true
+false
+(error "in (set-option :yices-unsat-phase-reset ...): boolean required")
+false
+(error "in (set-option :yices-unsat-phase-reset ...): boolean required")
+false
+true
+sat

@@ -751,6 +751,10 @@ The following parameters can be set using (set-param ...) and examined using (sh
 
    branching      see below
 
+   unsat-phase-reset  Boolean   Before a search that follows a search that ended unsat,
+                                set the cached value of each unassigned Boolean variable
+                                to false (default: true)
+
 
 
 
