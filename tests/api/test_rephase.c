@@ -160,6 +160,27 @@ static void test_best_phase_restart(void) {
   assert(core->best_height == h0 + 2);
   assert(core->best_phase[a] == 1);
   assert(core->best_phase[b] == 0);
+
+  /*
+   * While a search runs and the conflict-free trail height is greater than the best trail
+   * height, when the DPLL(T) core backtracks, the DPLL(T) core shall record the current
+   * phase of each variable as its best phase.
+   *
+   * While a search runs and the conflict-free trail height is greater than the best trail
+   * height, when the DPLL(T) core backtracks, the DPLL(T) core shall set the best trail
+   * height to the conflict-free trail height.
+   * The next backtrack has the same height as the best one: it records nothing.
+   */
+  decide_literal(core, neg_lit(a));
+  smt_process(core);
+  decide_literal(core, pos_lit(b));
+  smt_process(core);
+  decide_literal(core, neg_lit(c));
+  smt_process(core);
+  smt_restart(core);
+  assert(core->best_height == h0 + 2);
+  assert(core->best_phase[a] == 1);
+  assert(core->best_phase[b] == 0);
   yices_free_context(ctx);
 }
 
