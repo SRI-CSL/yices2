@@ -1449,6 +1449,9 @@ static void test_eq_conflict(smt_core_t *s) {
  *  GENERAL OPERATIONS  *
  ***********************/
 
+/* best_phase value of a variable that has no best phase */
+#define NO_BEST_PHASE 2
+
 /*
  * Initialize an smt core
  * - n = initial vsize = size of the variable-indexed arrays
@@ -1558,6 +1561,7 @@ void init_smt_core(smt_core_t *s, uint32_t n, void *th,
    * value[-1] = VAL_UNDEF_FALSE (not assigned)
    */
   s->value = (uint8_t *) safe_malloc((n + 1) * sizeof(uint8_t)) + 1;
+  s->best_phase = (uint8_t *) safe_malloc(n * sizeof(uint8_t));
   s->antecedent = (antecedent_t *) safe_malloc(n * sizeof(antecedent_t));
   s->level = (uint32_t *) safe_malloc((n + 1) * sizeof(uint32_t)) + 1;
   s->mark = allocate_bitvector(n);
@@ -1576,6 +1580,8 @@ void init_smt_core(smt_core_t *s, uint32_t n, void *th,
   assert(const_bvar == 0 && true_literal == 0 && false_literal == 1 && s->nvars > 0);
   s->level[const_bvar] = 0;
   s->value[const_bvar] = VAL_TRUE;
+  s->best_phase[const_bvar] = NO_BEST_PHASE;
+  s->best_height = 0;
   set_bit(s->mark, const_bvar);
   assert(literal_value(s, true_literal) == VAL_TRUE &&
 	 literal_value(s, false_literal) == VAL_FALSE);
@@ -1646,6 +1652,7 @@ void delete_smt_core(smt_core_t *s) {
 
   // var-indexed arrays
   safe_free(s->value - 1);
+  safe_free(s->best_phase);
   safe_free(s->antecedent);
   safe_free(s->level - 1);
   delete_bitvector(s->mark);
@@ -1781,6 +1788,7 @@ static void extend_smt_core(smt_core_t *s, uint32_t n) {
   s->lsize = lsize;
 
   s->value = (uint8_t *) safe_realloc(s->value - 1, (n + 1) * sizeof(uint8_t)) + 1;
+  s->best_phase = (uint8_t *) safe_realloc(s->best_phase, n * sizeof(uint8_t));
   s->antecedent = (antecedent_t *) safe_realloc(s->antecedent, n * sizeof(antecedent_t));
   s->level = (uint32_t *) safe_realloc(s->level - 1, (n + 1) * sizeof(uint32_t)) + 1;
   s->mark = extend_bitvector(s->mark, n);
@@ -1867,6 +1875,8 @@ static void init_variable(smt_core_t *s, bvar_t x) {
 
   clr_bit(s->mark, x);
   s->value[x] = VAL_UNDEF_FALSE;
+  /* When the DPLL(T) core creates a variable, the DPLL(T) core shall give that variable no best phase. */
+  s->best_phase[x] = NO_BEST_PHASE;
   s->antecedent[x] = mk_literal_antecedent(null_literal);
   s->level[x] = UINT32_MAX;
 
@@ -2364,6 +2374,26 @@ static void backtrack(smt_core_t *s, uint32_t back_level) {
 #endif
 
   assert(s->base_level <= back_level && back_level < s->decision_level);
+
+  /*
+   * While a search runs and the conflict-free trail height is greater than the best trail
+   * height, when the DPLL(T) core backtracks, the DPLL(T) core shall record the current
+   * phase of each variable as its best phase.
+   *
+   * While a search runs and the conflict-free trail height is greater than the best trail
+   * height, when the DPLL(T) core backtracks, the DPLL(T) core shall set the best trail
+   * height to the conflict-free trail height.
+   *
+   * A theory conflict first backtracks to the conflict level with theory_conflict set:
+   * skip that backtrack. The backtrack that adds the learned clause is sampled.
+   */
+  if (s->status == YICES_STATUS_SEARCHING && !s->theory_conflict &&
+      s->stack.level_index[s->decision_level] > s->best_height) {
+    s->best_height = s->stack.level_index[s->decision_level];
+    for (x=0; x<s->nvars; x++) {
+      s->best_phase[x] = s->value[x] & 1;
+    }
+  }
 
   u = s->stack.lit;
   k = s->stack.level_index[back_level + 1];
@@ -6072,6 +6102,8 @@ void start_search(smt_core_t *s, uint32_t n, const literal_t *a) {
   }
 
   s->status = YICES_STATUS_SEARCHING;
+  /* When a search starts, the DPLL(T) core shall set the best trail height to 0. */
+  s->best_height = 0;
   s->inconsistent = false;
   s->theory_conflict = false;
   s->conflict = NULL;

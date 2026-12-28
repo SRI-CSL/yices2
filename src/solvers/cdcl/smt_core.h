@@ -1003,8 +1003,11 @@ typedef struct smt_core_s {
 
   ivector_t binary_clauses;  // Keeps a copy of binary clauses added at base_levels>0
 
+  uint32_t best_height;  // best trail height of the current search
+
   /* Variable-indexed arrays (of size vsize) */
   uint8_t *value;
+  uint8_t *best_phase;  // 0 false, 1 true, 2 no best phase
   antecedent_t *antecedent;
   uint32_t *level;
   byte_t *mark;        // bitvector: for conflict resolution
