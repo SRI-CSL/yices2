@@ -60,6 +60,11 @@
 #define DEFAULT_CACHE_TCLAUSES false
 #define DEFAULT_TCLAUSE_SIZE   0
 
+/*
+ * Reset the saved phases after an unsat search
+ */
+#define DEFAULT_UNSAT_PHASE_RESET true
+
 
 /*
  * Default random seed as in smt_core.d
@@ -132,6 +137,7 @@ static const param_t default_settings = {
   DEFAULT_CACHE_TCLAUSES,
   DEFAULT_TCLAUSE_SIZE,
   DEFAULT_SAT_DELEGATE,
+  DEFAULT_UNSAT_PHASE_RESET,
 
   DEFAULT_USE_DYN_ACK,
   DEFAULT_USE_BOOL_DYN_ACK,
@@ -177,6 +183,7 @@ typedef enum param_key {
   PARAM_C_FACTOR,
   PARAM_D_FACTOR,
   PARAM_DELEGATE,
+  PARAM_UNSAT_PHASE_RESET,
   // clause deletion heuristic
   PARAM_R_INITIAL_THRESHOLD,
   PARAM_R_INTERVAL,
@@ -250,6 +257,7 @@ static const char *const param_key_names[NUM_PARAM_KEYS] = {
   "simplex-adjust",
   "simplex-prop",
   "tclause-size",
+  "unsat-phase-reset",
   "var-decay",
 };
 
@@ -288,6 +296,7 @@ static const int32_t param_code[NUM_PARAM_KEYS] = {
   PARAM_SIMPLEX_ADJUST,
   PARAM_SIMPLEX_PROP,
   PARAM_TCLAUSE_SIZE,
+  PARAM_UNSAT_PHASE_RESET,
   PARAM_VAR_DECAY,
 };
 
@@ -748,6 +757,30 @@ int32_t params_set_field(param_t *parameters, const char *key, const char *value
     }
     break;
   }
+
+  /*
+   * When a caller passes the name `unsat-phase-reset` and the string `true`, `TRUE`,
+   * `false`, or `FALSE` to `yices_set_param`, `yices_set_param` shall set
+   * `unsat-phase-reset` of the record to that Boolean value.
+   *
+   * When a caller passes the name `unsat-phase-reset` and the string `true`, `TRUE`,
+   * `false`, or `FALSE` to `yices_set_param`, `yices_set_param` shall return 0.
+   *
+   * If a caller passes the name `unsat-phase-reset` and a string other than `true`,
+   * `TRUE`, `false`, or `FALSE` to `yices_set_param`, then `yices_set_param` shall
+   * return -1.
+   *
+   * If a caller passes the name `unsat-phase-reset` and a string other than `true`,
+   * `TRUE`, `false`, or `FALSE` to `yices_set_param`, then `yices_set_param` shall
+   * set the error code to `CTX_INVALID_PARAMETER_VALUE`.
+   *
+   * If a caller passes the name `unsat-phase-reset` and a string other than `true`,
+   * `TRUE`, `false`, or `FALSE` to `yices_set_param`, then `yices_set_param` shall
+   * keep the value of `unsat-phase-reset` in the record.
+   */
+  case PARAM_UNSAT_PHASE_RESET:
+    r = set_bool_param(value, &parameters->unsat_phase_reset);
+    break;
 
   case PARAM_VAR_DECAY:
     r = set_double_param(value, &parameters->var_decay, 0.0, 1.0);

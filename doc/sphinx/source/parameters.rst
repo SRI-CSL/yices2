@@ -42,6 +42,9 @@ The following parameters control the restart strategy.
   | d-factor       | Float       | Increase factor for d-threshold              |
   |                |             | (must be >= 1.0)                             |
   +----------------+-------------+----------------------------------------------+
+  | unsat-phase-   | Boolean     | If true, the SAT solver resets its saved     |
+  | reset          |             | phases after a search that returns unsat     |
+  +----------------+-------------+----------------------------------------------+
 
 
 If fast-restart is false, the following procedure is used (restart with a geometric progression):

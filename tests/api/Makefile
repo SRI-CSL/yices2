@@ -254,6 +254,7 @@ internal_header_tests :=         \
      issue_414_mcsat             \
      test_model_clone_project    \
      test_mcsat_uf_trail_scans   \
+     test_unsat_phase_reset      \
      type_table_gc
 
 $(internal_header_tests:%=$(objdir)/%.o) $(internal_header_tests:%=$(static_objdir)/%.o):  \
