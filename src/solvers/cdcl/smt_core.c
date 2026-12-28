@@ -1470,6 +1470,11 @@ void init_smt_core(smt_core_t *s, uint32_t n, void *th,
   s->th_ctrl = *ctrl; // make a full copy
   s->th_smt = *smt;   // ditto
   s->bool_only = false;
+  /*
+   * While no core start occurred on the context since `yices_new_context` or
+   * `yices_reset_context`, when a check starts a search, `solve()` shall keep
+   * the saved phase of each Boolean variable.
+   */
   s->last_search_unsat = false;
 
   s->status = YICES_STATUS_IDLE;
@@ -1682,6 +1687,11 @@ void reset_smt_core(smt_core_t *s) {
   clause_t **cl;
 
   s->status = YICES_STATUS_IDLE;
+  /*
+   * While no core start occurred on the context since `yices_new_context` or
+   * `yices_reset_context`, when a check starts a search, `solve()` shall keep
+   * the saved phase of each Boolean variable.
+   */
   s->last_search_unsat = false;
 
   // reset buffers
@@ -6094,6 +6104,11 @@ void start_search(smt_core_t *s, uint32_t n, const literal_t *a) {
   s->assumption_index = 0;
   s->assumptions = a;
   s->bad_assumption = null_literal;
+  /*
+   * While the last core start on the context was a delegate check,
+   * `precheck_context`, or a DIMACS export, when a check starts a search,
+   * `solve()` shall keep the saved phase of each Boolean variable.
+   */
   s->last_search_unsat = false;
 
   /*

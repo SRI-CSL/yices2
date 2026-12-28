@@ -342,6 +342,31 @@ static void test_keep_after_reset_context(void) {
   yices_free_context(ctx);
 }
 
+static void test_reset_reads_parameter_of_starting_check(void) {
+  context_t *ctx;
+  param_t *p_false, *p_true;
+  bvar_t x;
+
+  ctx = new_search_context();
+  p_false = new_search_params(false);
+  p_true = new_search_params(true);
+  x = create_boolean_variable(ctx->core);
+  unsat_search_in_scope(ctx, p_false);
+  assert(yices_pop(ctx) == 0);
+
+  /*
+   * While `unsat-phase-reset` is true in the parameters of a check and the
+   * last core start on the context was a search that ended UNSAT, when that
+   * check starts a search, `solve()` shall set the saved phase of each
+   * unassigned Boolean variable to false.
+   */
+  check_saved_phase(ctx, p_true, x, VAL_FALSE);
+
+  yices_free_param_record(p_false);
+  yices_free_param_record(p_true);
+  yices_free_context(ctx);
+}
+
 int main(void) {
   yices_init();
 
@@ -356,6 +381,7 @@ int main(void) {
   test_keep_after_precheck();
   test_keep_without_core_start();
   test_keep_after_reset_context();
+  test_reset_reads_parameter_of_starting_check();
 
   yices_exit();
   return 0;

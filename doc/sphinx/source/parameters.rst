@@ -42,9 +42,6 @@ The following parameters control the restart strategy.
   | d-factor       | Float       | Increase factor for d-threshold              |
   |                |             | (must be >= 1.0)                             |
   +----------------+-------------+----------------------------------------------+
-  | unsat-phase-   | Boolean     | If true, the SAT solver resets its saved     |
-  | reset          |             | phases after a search that returns unsat     |
-  +----------------+-------------+----------------------------------------------+
 
 
 If fast-restart is false, the following procedure is used (restart with a geometric progression):
@@ -178,6 +175,18 @@ value assigned to each Boolean variable (either true or false). When *x* is pick
 as decision variable, then it is assigned the cached value (i.e., the last value
 assigned to *x*). At the beginning of the search, *x* may not have had a value yet.
 In this case, the decision is to set *x* to  false.
+
+The cache can be reset between searches:
+
+  +----------------+-------------+----------------------------------------------+
+  | Parameter	   | Type        |  Meaning                                     |
+  | Name           |             |                                              |
+  +================+=============+==============================================+
+  | unsat-phase-   | Boolean     | Before a search that follows a search that   |
+  | reset          |             | ended unsat, set the cached value of each    |
+  |                |             | unassigned Boolean variable to false         |
+  |                |             | (default: true)                              |
+  +----------------+-------------+----------------------------------------------+
 
 Delegating to the theory solver means asking the theory solver to
 evaluate the atom attached to *x* in the current model then branching

@@ -378,6 +378,10 @@ static void solve(smt_core_t *core, const param_t *params, uint32_t n, const lit
    * last core start on the context was a search that ended UNSAT, when that
    * check starts a search, `solve()` shall set the saved phase of each
    * unassigned Boolean variable to false.
+   *
+   * While `unsat-phase-reset` is false in the parameters of a check, when
+   * that check starts a search, `solve()` shall keep the saved phase of each
+   * Boolean variable.
    */
   if (params->unsat_phase_reset && core->last_search_unsat) {
     smt_reset_phases(core);
@@ -452,6 +456,11 @@ static void solve(smt_core_t *core, const param_t *params, uint32_t n, const lit
     }
   }
 
+  /*
+   * While the last core start on the context was a search that ended with a
+   * status other than UNSAT, when a check starts a search, `solve()` shall
+   * keep the saved phase of each Boolean variable.
+   */
   core->last_search_unsat = (smt_status(core) == YICES_STATUS_UNSAT);
   trace_done(core);
 }

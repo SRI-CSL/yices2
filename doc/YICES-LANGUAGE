@@ -669,9 +669,6 @@ The following parameters can be set using (set-param ...) and examined using (sh
 
    d-factor	 Float	       Increase factor for d-threshold (must be >= 1.0)
 
-   unsat-phase-reset  Boolean  If true, Yices resets the saved phases after a search that
-                               returns UNSAT (default: true)
-
 
 
    If fast-restart is false, the following procedure is used
@@ -753,6 +750,10 @@ The following parameters can be set using (set-param ...) and examined using (sh
 				picked randomly).
 
    branching      see below
+
+   unsat-phase-reset  Boolean   Before a search that follows a search that ended unsat,
+                                set the cached value of each unassigned Boolean variable
+                                to false (default: true)
 
 
 

@@ -10,6 +10,8 @@
 (get-option :yices-unsat-phase-reset)
 (set-option :yices-unsat-phase-reset abc)
 (get-option :yices-unsat-phase-reset)
+(set-option :yices-unsat-phase-reset true)
+(get-option :yices-unsat-phase-reset)
 (declare-const x (_ BitVec 8))
 (assert (= (bvadd x #x01) #x05))
 (check-sat)

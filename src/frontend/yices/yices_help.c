@@ -1608,11 +1608,18 @@ static const help_record_t help_data[] = {
     "   final-only  --> check only in final-check.\n",
     NULL, },
 
-  // END MARKER: index 163
+  // unsat-phase-reset: index 163
+  { HPARAM,
+    "(set-param unsat-phase-reset [boolean])",
+    "Enable/disable the reset of saved phases after an unsat search",
+    NULL,
+    NULL },
+
+  // END MARKER: index 164
   { HMISC, NULL, NULL, NULL, NULL },
 };
 
-#define END_HELP_DATA 163
+#define END_HELP_DATA 164
 
 
 
@@ -2112,6 +2119,7 @@ static const help_index_t help_index[] = {
   { "tuple", NULL, 29, help_basic },
   { "tuple-update", NULL, 38, help_basic },
   { "types", "Type Constructs", HTYPE, help_for_category },
+  { "unsat-phase-reset", NULL, 163, help_basic },
   { "update", NULL, 39, help_basic },
   { "var-decay", NULL, 114, help_basic },
   { "var-elim", NULL, 102, help_basic },

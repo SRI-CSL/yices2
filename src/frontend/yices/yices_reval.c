@@ -1261,9 +1261,6 @@ static void show_param(yices_param_t p, uint32_t n) {
    * When a Yices script runs `(show-param unsat-phase-reset)`, yices shall
    * print `unsat-phase-reset:`, then spaces up to the value column that the
    * other parameters use, then the current value as `true` or `false`.
-   *
-   * When a Yices script runs `(show-params)`, yices shall print one line for
-   * `unsat-phase-reset` in the format of `(show-param unsat-phase-reset)`.
    */
   case PARAM_UNSAT_PHASE_RESET:
     show_bool_param(param2string[p], parameters.unsat_phase_reset, n);

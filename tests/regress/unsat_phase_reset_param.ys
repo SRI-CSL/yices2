@@ -3,3 +3,5 @@
 (show-param unsat-phase-reset)
 (set-param unsat-phase-reset false)
 (show-param unsat-phase-reset)
+(set-param unsat-phase-reset true)
+(show-param unsat-phase-reset)
