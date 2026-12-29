@@ -689,9 +689,6 @@ struct context_s {
   // data about shared subterms
   sharing_map_t sharing;
 
-  // store for the conditional descriptors
-  object_store_t cstore;
-
   // assumption stack
   assumption_stack_t assumptions;
   // cached unsat core (NULL if cache is invalid)

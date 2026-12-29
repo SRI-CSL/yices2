@@ -6527,7 +6527,6 @@ void init_context(context_t *ctx, term_table_t *terms, smt_logic_t logic,
   init_istack(&ctx->istack);
   init_objstack(&ctx->ostack);
   init_sharing_map(&ctx->sharing, &ctx->intern);
-  init_objstore(&ctx->cstore, sizeof(conditional_t), 32);
   init_assumption_stack(&ctx->assumptions);
 
   ctx->subst = NULL;
@@ -6643,7 +6642,6 @@ void delete_context(context_t *ctx) {
   delete_istack(&ctx->istack);
   delete_objstack(&ctx->ostack);
   delete_sharing_map(&ctx->sharing);
-  delete_objstore(&ctx->cstore);
   delete_assumption_stack(&ctx->assumptions);
 
   context_free_subst(ctx);
@@ -6720,7 +6718,6 @@ void reset_context(context_t *ctx) {
   reset_istack(&ctx->istack);
   reset_objstack(&ctx->ostack);
   reset_sharing_map(&ctx->sharing);
-  reset_objstore(&ctx->cstore);
   /*
    * When `yices_reset_context` runs on an MCSAT context, the context shall remove the label
    * assertions of all earlier MCSAT checks with assumptions.
@@ -7222,6 +7219,7 @@ int32_t context_internalize(context_t *ctx, term_t t) {
      */
     ivector_reset(&ctx->aux_vector);
     reset_istack(&ctx->istack);
+    reset_objstack(&ctx->ostack);
     int_queue_reset(&ctx->queue);
     context_free_subst(ctx);
     context_free_marks(ctx);
@@ -7389,6 +7387,7 @@ int32_t context_process_formulas(context_t *ctx, uint32_t n, term_t *f) {
      */
     ivector_reset(&ctx->aux_vector);
     reset_istack(&ctx->istack);
+    reset_objstack(&ctx->ostack);
     int_queue_reset(&ctx->queue);
     context_free_subst(ctx);
     context_free_marks(ctx);
