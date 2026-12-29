@@ -2723,30 +2723,22 @@ static void bvfactor_const(bvfactor_buffer_t *b, bvconst_term_t *c, uint32_t d) 
  * - `try_bitvector_factoring` shall report two bit-vector terms as equal
  *   only if the two terms are equal for every value of their variables.
  * - `assert_factored_inequality` shall assert only a disequality that
- *   holds for every value of the variables where the asserted disequality
- *   holds.
+ *   the input disequality implies.
  * - When `factor_bvterm` factors a product whose only `bvshl` factor has
  *   exponent 1, `factor_bvterm` shall put the shifted term in the product
  *   and the shift amount in the exponent.
  *
- * t is (bvshl x y) = x * 2^y, where y is a natural number.
- *
- * The exponent buffer reduces its coefficients modulo 2^n, and the
- * rebuilt term (bvshl p e) reads e modulo 2^n. But 2^e mod 2^n is
- * not periodic in e: it is 0 for every e >= n. So we keep the
- * exponent equal to 0 or to a single term y with coefficient 1.
- * Then the exponents compare correctly and (bvshl p y) rebuilds
- * p * 2^y exactly.
- *
- * When d > 1 or the exponent already holds a term, t is an opaque
- * factor. We add y before we factor x, so a shift inside x is also
- * an opaque factor.
+ * t is (bvshl x y) = x * 2^y. The exponent of 2 is computed modulo
+ * 2^n, but 2^e is 0 modulo 2^n for every e >= n. Thus an exponent such
+ * as 2y or y + z can wrap. We expand t only when d = 1 and the exponent
+ * is still 0, so the exponent is always 0 or y. In all other cases, t is
+ * an opaque factor. We add y before we factor x, so that a shift inside
+ * x is also opaque.
  */
 static void bvfactor_shl(term_table_t *tbl, bvfactor_buffer_t *b, term_t t, uint32_t d) {
   composite_term_t *shl;
 
-  // b may not be normalized here, but the exponent never gets a
-  // zero monomial, so this test is exact.
+  // Exact before normalization: the exponent never holds a zero monomial.
   if (d == 1 && bvfactor_buffer_exponent_is_zero(b)) {
     shl = bvshl_term_desc(tbl, t);
     get_exponents(tbl, b, shl->arg[1], 1);

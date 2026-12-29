@@ -1,6 +1,6 @@
 ; Requirement:
-; `assert_factored_inequality` shall assert only a disequality that holds for
-; every value of the variables where the asserted disequality holds.
+; `assert_factored_inequality` shall assert only a disequality that the input
+; disequality implies.
 ; Width 96: x = 1, y = 2^95 gives (bvshl x y) = 0, so s * s = 0 and x * x = 1.
 (set-logic QF_BV)
 (declare-const x (_ BitVec 96))

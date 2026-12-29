@@ -1,6 +1,6 @@
 ; Requirement:
-; `assert_factored_inequality` shall assert only a disequality that holds for
-; every value of the variables where the asserted disequality holds.
+; `assert_factored_inequality` shall assert only a disequality that the input
+; disequality implies.
 ; b = #x01, y = z = #x80: the left side is #x00 and the right side is #x01.
 (set-logic QF_BV)
 (declare-const a (_ BitVec 8))

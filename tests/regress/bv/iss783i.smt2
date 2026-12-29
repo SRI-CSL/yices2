@@ -1,7 +1,7 @@
 ; Requirement:
-; `assert_factored_inequality` shall assert only a disequality that holds for
-; every value of the variables where the asserted disequality holds.
-; Width 72 version of iss783h: b = 1, y = z = 2^71 makes the left side 0 and the right side 1.
+; `assert_factored_inequality` shall assert only a disequality that the input
+; disequality implies.
+; iss783h at width 72: b = 1, y = z = 2^71 gives 0 on the left and 1 on the right.
 (set-logic QF_BV)
 (declare-const a (_ BitVec 72))
 (declare-const b (_ BitVec 72))
