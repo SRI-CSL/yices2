@@ -2718,10 +2718,34 @@ static void bvfactor_const(bvfactor_buffer_t *b, bvconst_term_t *c, uint32_t d) 
   bvfactor_buffer_mulconst(b, c->data, d);
 }
 
-static void bvfactor_shl(term_table_t *tbl, bvfactor_buffer_t *b, composite_term_t *shl, uint32_t d) {
-  // shl is (bvshl x y) = x * 2^y
-  get_factors(tbl, b, shl->arg[0], d);
-  get_exponents(tbl, b, shl->arg[1], d);
+/*
+ * Requirements:
+ * - `try_bitvector_factoring` shall report two bit-vector terms as equal
+ *   only if the two terms are equal for every value of their variables.
+ * - `assert_factored_inequality` shall assert only a disequality that
+ *   the input disequality implies.
+ * - When `factor_bvterm` factors a product whose only `bvshl` factor has
+ *   exponent 1, `factor_bvterm` shall put the shifted term in the product
+ *   and the shift amount in the exponent.
+ *
+ * t is (bvshl x y) = x * 2^y. The exponent of 2 is computed modulo
+ * 2^n, but 2^e is 0 modulo 2^n for every e >= n. Thus an exponent such
+ * as 2y or y + z can wrap. We expand t only when d = 1 and the exponent
+ * is still 0, so the exponent is always 0 or y. In all other cases, t is
+ * an opaque factor. We add y before we factor x, so that a shift inside
+ * x is also opaque.
+ */
+static void bvfactor_shl(term_table_t *tbl, bvfactor_buffer_t *b, term_t t, uint32_t d) {
+  composite_term_t *shl;
+
+  // Exact before normalization: the exponent never holds a zero monomial.
+  if (d == 1 && bvfactor_buffer_exponent_is_zero(b)) {
+    shl = bvshl_term_desc(tbl, t);
+    get_exponents(tbl, b, shl->arg[1], 1);
+    get_factors(tbl, b, shl->arg[0], 1);
+  } else {
+    bvfactor_buffer_mul(b, t, d);
+  }
 }
 
 static void bvfactor_pprod(term_table_t *tbl, bvfactor_buffer_t *b, term_t t, uint32_t d) {
@@ -2797,7 +2821,7 @@ static void get_factors(term_table_t *tbl, bvfactor_buffer_t *b, term_t t, uint3
     break;
 
   case BV_SHL:
-    bvfactor_shl(tbl, b, bvshl_term_desc(tbl, t), d);
+    bvfactor_shl(tbl, b, t, d);
     break;
 
   case POWER_PRODUCT:
