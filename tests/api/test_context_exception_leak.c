@@ -6,7 +6,8 @@
 /*
  * The context code uses longjmp to leave an assertion that is trivially
  * unsat or that it cannot process. This test makes sure that the temporary
- * objects of such an assertion do not stay in memory.
+ * objects of such an assertion do not stay in memory. It also makes sure that
+ * a reset of the context frees the auxiliary polynomial.
  *
  * The test measures the heap in use, so it needs no sanitizer. It is skipped
  * on systems that do not give this number.
@@ -235,6 +236,34 @@ static void test_rejected_divisions(void) {
   test_rejected_division("nested divides", "(or p (divides " K " (* a b)))");
 }
 
+/*
+ * When the context frees its auxiliary polynomial, the context shall free each
+ * coefficient that the polynomial holds.
+ *
+ * The context stores K in a polynomial of three terms, then reuses this polynomial for
+ * two terms.
+ */
+static void test_reset_after_divides(void) {
+  context_t *ctx;
+  term_t t;
+  size_t before;
+  int i;
+
+  ctx = new_context("QF_LIA");
+  t = yices_parse_term("(divides " K " a)");
+  if (t < 0) fail("parse failed");
+
+  before = 0;
+  for (i=0; i<WARMUP + ROUNDS; i++) {
+    if (i == WARMUP) before = heap_in_use();
+    if (yices_assert_formula(ctx, t) < 0) fail("assert failed");
+    yices_reset_context(ctx);
+  }
+  check_growth("reset after divides", before, heap_in_use());
+
+  yices_free_context(ctx);
+}
+
 int main(void) {
   if (!HAVE_HEAP_IN_USE) {
     return 1; /* skipped */
@@ -243,6 +272,7 @@ int main(void) {
   test_trivially_unsat_ite();
   test_rejected_assumption();
   test_rejected_divisions();
+  test_reset_after_divides();
   yices_exit();
   if (failures > 0) return 2;
   printf("ok\n");

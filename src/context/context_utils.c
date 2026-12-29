@@ -276,7 +276,7 @@ polynomial_t *context_get_aux_poly(context_t *ctx, uint32_t n) {
       if (n < 10) n = 10;
       p = alloc_raw_polynomial(n);
     } else {
-      free_polynomial(p);
+      context_free_aux_poly(ctx);
       p = alloc_raw_polynomial(n);
     }
     ctx->aux_poly = p;
@@ -291,12 +291,19 @@ polynomial_t *context_get_aux_poly(context_t *ctx, uint32_t n) {
 
 /*
  * Reset the auxiliary polynomial
+ *
+ * When the context frees its auxiliary polynomial, the context shall free each
+ * coefficient that the polynomial holds.
+ *
+ * free_polynomial clears nterms coefficients. The last user of the polynomial can
+ * set nterms to less than the number of coefficients.
  */
 void context_free_aux_poly(context_t *ctx) {
   polynomial_t *p;
 
   p = ctx->aux_poly;
   if (p != NULL) {
+    p->nterms = ctx->aux_poly_size;
     free_polynomial(p);
     ctx->aux_poly = NULL;
     ctx->aux_poly_size = 0;
