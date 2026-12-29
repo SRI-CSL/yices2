@@ -572,6 +572,40 @@ static void check_new_clause_after_deletion_case(const char *delegate, const cha
 }
 
 /*
+ * After a pop, a variable of a new assertion must not get the index of the selector of the
+ * popped level. The delegate keeps this selector false forever.
+ *
+ * Each level forces all its variables to be true. The second level has more variables than
+ * the first level, so its variables use the indices that follow the first level.
+ */
+static void check_selector_index_not_reused_case(const char *delegate, uint32_t depth) {
+  context_t *ctx;
+  term_t v[3];
+  uint32_t i, j;
+
+  ctx = new_qfbv_pushpop_context_with_delegate(delegate, "selector-frames");
+  for (i=0; i<depth; i++) {
+    new_bool_terms(3, v);
+    assert(yices_push(ctx) == 0);
+    assert_sign_patterns(ctx, NULL_TERM, v, 0, 7);
+    expect_status(ctx, NULL, YICES_STATUS_SAT);
+  }
+  check_delegate_was_called(ctx);
+  for (i=0; i<depth; i++) {
+    assert(yices_pop(ctx) == 0);
+  }
+
+  assert(yices_push(ctx) == 0);
+  for (j=0; j<4 * depth; j++) {
+    new_bool_terms(3, v);
+    assert_sign_patterns(ctx, NULL_TERM, v, 0, 7);
+  }
+  expect_status(ctx, NULL, YICES_STATUS_SAT);
+
+  yices_free_context(ctx);
+}
+
+/*
  * The DIMACS export must print a marked clause with its literals, not as an empty clause.
  */
 static void check_dimacs_export_after_push_case(void) {
@@ -630,6 +664,8 @@ int main(void) {
       }
       if (is_incremental_delegate_name(delegates[i])) {
         check_clause_forwarding_cases(delegates[i], "selector-frames");
+        check_selector_index_not_reused_case(delegates[i], 1);
+        check_selector_index_not_reused_case(delegates[i], 3);
       }
     }
   }
