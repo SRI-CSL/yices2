@@ -704,6 +704,31 @@ static void check_interactive_repeated_checks_case(const char *delegate, const c
 }
 
 /*
+ * When the core removes the level that a check pushed, the context shall exclude the clauses of
+ * that level from later checks of the SAT delegate.
+ *
+ * Here, yices_pop removes the level of the unsat check.
+ */
+static void check_interactive_pop_after_unsat_case(const char *delegate, const char *mode) {
+  context_t *ctx;
+
+  ctx = new_qfbv_context_with_delegate("interactive", delegate, mode);
+
+  assert(yices_push(ctx) == 0);
+  assert(yices_assert_formula(ctx, new_factoring_formula(37)) == 0);
+  expect_status(ctx, NULL, YICES_STATUS_UNSAT);
+  check_delegate_was_called(ctx);
+  assert(yices_pop(ctx) == 0);
+
+  assert(yices_push(ctx) == 0);
+  assert(yices_assert_formula(ctx, new_factoring_formula(35)) == 0);
+  expect_status(ctx, NULL, YICES_STATUS_SAT);
+  assert(yices_pop(ctx) == 0);
+
+  yices_free_context(ctx);
+}
+
+/*
  * When `dimacs_print_clause` prints a clause that the core marked as true, `dimacs_print_clause`
  * shall print the original literals of the clause.
  */
@@ -742,6 +767,7 @@ static void check_clause_forwarding_cases(const char *delegate, const char *mode
   check_new_clause_after_deletion_case(delegate, mode);
   check_interactive_assert_after_model_case(delegate, mode);
   check_interactive_repeated_checks_case(delegate, mode);
+  check_interactive_pop_after_unsat_case(delegate, mode);
 }
 
 int main(void) {
