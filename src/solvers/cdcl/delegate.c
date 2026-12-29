@@ -907,11 +907,11 @@ static void copy_clause(delegate_t *d, const clause_t *c, literal_t g) {
     ivector_push(&d->buffer, g);
   }
   i = 0;
-  l = c->cl[0];
+  l = clause_literal(c, 0);
   while (l >= 0) {
     ivector_push(&d->buffer, l);
     i ++;
-    l = c->cl[i];
+    l = clause_literal(c, i);
   }
   d->add_clause(d->solver, d->buffer.size, d->buffer.data);
 }

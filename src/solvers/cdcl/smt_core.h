@@ -156,7 +156,18 @@ static inline link_t *cdr_ptr(link_t lnk) {
 }
 
 
+/*
+ * Literal at index i in clause cl
+ * - if cl is marked for removal, cl[0] and cl[1] are negative numbers.
+ *   This function returns the original literals.
+ * - the result is negative if i is the index of the end marker
+ */
+static inline literal_t clause_literal(const clause_t *cl, uint32_t i) {
+  literal_t l;
 
+  l = cl->cl[i];
+  return (i < 2 && l < 0) ? - l : l;
+}
 
 
 /*********************************

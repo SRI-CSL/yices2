@@ -673,6 +673,7 @@ typedef struct sat_delegate_state_s {
   uint32_t *fwd_units;
   uint32_t *fwd_bins;
   uint32_t *fwd_clauses;
+  uint64_t clauses_deleted; // core->stats.prob_clauses_deleted when we last forwarded clauses
   ivector_t assumptions;
   ivector_t failed;
 } sat_delegate_state_t;
@@ -733,6 +734,7 @@ static sat_delegate_state_t *context_get_sat_delegate_state(context_t *ctx) {
     st->fwd_units = NULL;
     st->fwd_bins = NULL;
     st->fwd_clauses = NULL;
+    st->clauses_deleted = 0;
     init_ivector(&st->assumptions, 0);
     init_ivector(&st->failed, 0);
     ctx->sat_delegate_state = st;
@@ -817,11 +819,11 @@ static void delegate_add_clause_with_guard(delegate_t *delegate, const clause_t 
     ivector_push(&delegate->buffer, guard);
   }
   i = 0;
-  l = c->cl[0];
+  l = clause_literal(c, 0);
   while (l >= 0) {
     ivector_push(&delegate->buffer, l);
     i ++;
-    l = c->cl[i];
+    l = clause_literal(c, i);
   }
   delegate->add_clause(delegate->solver, delegate->buffer.size, delegate->buffer.data);
 }
@@ -830,12 +832,25 @@ static void delegate_forward_clause_range(sat_delegate_state_t *st, smt_core_t *
                                           uint32_t level,
                                           uint32_t end_units, uint32_t end_bins, uint32_t end_clauses,
                                           literal_t guard) {
+  uint64_t deleted;
   uint32_t i;
   bool forwarded;
 
   if (!st->true_forwarded) {
     st->delegate.add_unit_clause(st->delegate.solver, true_literal);
     st->true_forwarded = true;
+  }
+
+  if (level == 0) {
+    /*
+     * At base level 0, the core deletes true clauses and shifts the other clauses down.
+     * We do not know how many of the deleted clauses were forwarded. We assume that all of
+     * them were. So we may forward a clause twice, but we do not miss a new clause.
+     */
+    deleted = core->stats.prob_clauses_deleted - st->clauses_deleted;
+    st->clauses_deleted = core->stats.prob_clauses_deleted;
+    st->fwd_clauses[0] = (st->fwd_clauses[0] > deleted) ? st->fwd_clauses[0] - (uint32_t) deleted : 0;
+    assert(st->fwd_clauses[0] <= end_clauses);
   }
 
   forwarded = (core->inconsistent && st->fwd_units[level] == 0 && st->fwd_bins[level] == 0 && st->fwd_clauses[level] == 0) ||
@@ -872,9 +887,6 @@ static void delegate_forward_clause_range(sat_delegate_state_t *st, smt_core_t *
   }
   st->fwd_bins[level] = end_bins;
 
-  if (level == 0 && st->fwd_clauses[level] > end_clauses) {
-    st->fwd_clauses[level] = end_clauses;
-  }
   for (i=st->fwd_clauses[level]; i<end_clauses; i++) {
     delegate_add_clause_with_guard(&st->delegate, core->problem_clauses[i], guard);
   }

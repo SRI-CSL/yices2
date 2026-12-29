@@ -48,12 +48,12 @@ void dimacs_print_clause(FILE *f, clause_t *cl) {
   literal_t l;
 
   i = 0;
-  l = cl->cl[0];
+  l = clause_literal(cl, 0);
   while (l >= 0) {
     dimacs_print_literal(f, l);
     fputc(' ', f);
     i ++;
-    l = cl->cl[i];
+    l = clause_literal(cl, i);
   }
   fputs("0\n", f);
 }
