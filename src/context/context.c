@@ -2164,16 +2164,10 @@ static thvar_t map_abs_to_arith(context_t *ctx, term_t t) {
 
 /*
  * Auxiliary function: check whether t is a non-zero arithmetic constant
- * - if so, store t's value in *val
  */
-static bool is_non_zero_rational(term_table_t *tbl, term_t t, rational_t *val) {
+static bool is_non_zero_rational(term_table_t *tbl, term_t t) {
   assert(is_arithmetic_term(tbl, t));
-
-  if (term_kind(tbl, t) == ARITH_CONSTANT) {
-    q_set(val, rational_term_desc(tbl, t));
-    return q_is_nonzero(val);
-  }
-  return false;
+  return term_kind(tbl, t) == ARITH_CONSTANT && q_is_nonzero(rational_term_desc(tbl, t));
 }
 
 
@@ -2208,66 +2202,65 @@ static thvar_t map_rdiv_to_arith(context_t *ctx, composite_term_t *div) {
 /*
  * Convert (div t1 t2) to an arithmetic variable.
  * - fails if t2 is not an arithmetic constant or if it's zero
+ *
+ * If an exception stops the processing of a formula, then the context shall free
+ * the temporary objects that it allocated for this formula.
+ *
+ * So we use t2's value in the term table, and not a copy. We get it after
+ * internalize_to_arith, which can add terms and make the pointer invalid.
  */
 static thvar_t map_idiv_to_arith(context_t *ctx, composite_term_t *div) {
-  rational_t k;
-  thvar_t x, y;
+  thvar_t x;
 
   assert(div->arity == 2);
 
-  q_init(&k);
-  if (is_non_zero_rational(ctx->terms, div->arg[1], &k)) { // k := value of t2
-    assert(q_is_nonzero(&k));
-    x = internalize_to_arith(ctx, div->arg[0]); // t1
-    y = get_div(ctx, x, &k);
-
-  } else {
+  if (! is_non_zero_rational(ctx->terms, div->arg[1])) {
     // division by a non-constant or by zero: not supported by default
     // arithmetic solver for now
-    q_clear(&k);
     bad_divisor(ctx, div->arg[1]);
   }
-  q_clear(&k);
 
-  return y;
+  x = internalize_to_arith(ctx, div->arg[0]); // t1
+  return get_div(ctx, x, rational_term_desc(ctx->terms, div->arg[1]));
 }
 
 
 /*
  * Convert (mod t1 t2) to an arithmetic variable
  * - t2 must be a non-zero constant
+ *
+ * If an exception stops the processing of a formula, then the context shall free
+ * the temporary objects that it allocated for this formula.
+ *
+ * So we do not copy the divisor (see map_idiv_to_arith).
  */
 static thvar_t map_mod_to_arith(context_t *ctx, composite_term_t *mod) {
-  rational_t k;
+  const rational_t *k;
   thvar_t x, y, r;
   bool is_int;
 
   assert(mod->arity == 2);
 
-  q_init(&k);
-  if (is_non_zero_rational(ctx->terms, mod->arg[1], &k)) { // k := divider
+  if (is_non_zero_rational(ctx->terms, mod->arg[1])) {
     x = internalize_to_arith(ctx, mod->arg[0]);
+    k = rational_term_desc(ctx->terms, mod->arg[1]); // k := divider
 
     // get y := (div x k)
-    assert(q_is_nonzero(&k));
-    y = get_div(ctx, x, &k);
+    y = get_div(ctx, x, k);
 
     /*
      * r := (mod x k) is x - k * y where y is an integer.
      * If both x and k are integer, then r has integer type. Otherwise,
      * r is a real variable.
      */
-    is_int = ctx->arith.arith_var_is_int(ctx->arith_solver, x) && q_is_integer(&k);
+    is_int = ctx->arith.arith_var_is_int(ctx->arith_solver, x) && q_is_integer(k);
     r = ctx->arith.create_var(ctx->arith_solver, is_int);
-    assert_mod_axioms(ctx, r, x, y, &k);
+    assert_mod_axioms(ctx, r, x, y, k);
 
   } else {
     // Non-constant or zero divider
-    q_clear(&k);
     bad_divisor(ctx, mod->arg[1]);
   }
-
-  q_clear(&k);
 
   return r;
 }
@@ -3114,31 +3107,29 @@ static literal_t map_arith_is_int_to_literal(context_t *ctx, term_t t) {
   return l;
 }
 
-// atom (divides k t)  we assume k != 0 and constant
+/*
+ * Atom (divides k t): we assume k != 0 and constant
+ *
+ * If an exception stops the processing of a formula, then the context shall free
+ * the temporary objects that it allocated for this formula.
+ *
+ * So we do not copy the divisor (see map_idiv_to_arith).
+ */
 static literal_t map_arith_divides_const_to_literal(context_t *ctx, term_t d, term_t t) {
-  rational_t k;
+  const rational_t *k;
   polynomial_t *p;
   thvar_t map[2];
   thvar_t x, y;
-  literal_t l;
 
-  assert(term_kind(ctx->terms, d) == ARITH_CONSTANT);
-
-  // make a copy of the divider in k
-  q_init(&k);
-  q_set(&k, rational_term_desc(ctx->terms, d));
-  assert(q_is_nonzero(&k));
+  assert(is_non_zero_rational(ctx->terms, d));
 
   x = internalize_to_arith(ctx, t); // this is t
-  y = get_div(ctx, x, &k);  // y := (div x k)
+  k = rational_term_desc(ctx->terms, d);
+  y = get_div(ctx, x, k);  // y := (div x k)
   p = context_get_aux_poly(ctx, 3);
-  context_store_divides_constraint(p, map, x, y, &k); // p is (- x + k * y)
+  context_store_divides_constraint(p, map, x, y, k); // p is (- x + k * y)
   // atom (x <= k * y) is (p >= 0)
-  l = ctx->arith.create_poly_ge_atom(ctx->arith_solver, p, map);
-
-  q_clear(&k);
-
-  return l;
+  return ctx->arith.create_poly_ge_atom(ctx->arith_solver, p, map);
 }
 
 // atom (divides k t)  we assume k != 0
@@ -5059,9 +5050,14 @@ static void assert_toplevel_arith_is_int(context_t *ctx, term_t t, bool tt) {
  *
  * NOTE: instead of asserting (t <= k * (div t k)) we could create a fresh
  * integer variable z and assert (t = k * z).
+ *
+ * If an exception stops the processing of a formula, then the context shall free
+ * the temporary objects that it allocated for this formula.
+ *
+ * So we do not copy the divisor (see map_idiv_to_arith).
  */
 static void assert_toplevel_arith_divides(context_t *ctx, composite_term_t *divides, bool tt) {
-  rational_t k;
+  const rational_t *k;
   polynomial_t *p;
   thvar_t map[2];
   thvar_t x, y;
@@ -5071,21 +5067,17 @@ static void assert_toplevel_arith_divides(context_t *ctx, composite_term_t *divi
 
   d = divides->arg[0];
   if (term_kind(ctx->terms, d) == ARITH_CONSTANT) {
-    // copy the divider
-    q_init(&k);
-    q_set(&k, rational_term_desc(ctx->terms, d));
-    assert(q_is_nonzero(&k));
+    assert(is_non_zero_rational(ctx->terms, d));
 
     x = internalize_to_arith(ctx, divides->arg[1]);
-    y = get_div(ctx, x, &k);  // y := (div x k);
+    k = rational_term_desc(ctx->terms, d);
+    y = get_div(ctx, x, k);  // y := (div x k);
     p = context_get_aux_poly(ctx, 3);
-    context_store_divides_constraint(p, map, x, y, &k); // p is (- x + k * y)
+    context_store_divides_constraint(p, map, x, y, k); // p is (- x + k * y)
 
     // if tt, assert (p >= 0) <=> x <= k * y
     // if not tt, assert (p < 0) <=> x > k * y
     ctx->arith.assert_poly_ge_axiom(ctx->arith_solver, p, map, tt);
-
-    q_clear(&k);
   } else {
     // not a constant divider: not supported
     longjmp(ctx->env, FORMULA_NOT_LINEAR);

@@ -18,7 +18,26 @@
 
 #include <yices.h>
 
-#if defined(__APPLE__)
+#if defined(__SANITIZE_ADDRESS__)
+#define USE_ASAN 1
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+#define USE_ASAN 1
+#endif
+#endif
+
+#if defined(USE_ASAN)
+
+// The address sanitizer keeps freed blocks, so the system numbers are too large.
+// This function is in the sanitizer runtime.
+extern size_t __sanitizer_get_current_allocated_bytes(void);
+#define HAVE_HEAP_IN_USE 1
+
+static size_t heap_in_use(void) {
+  return __sanitizer_get_current_allocated_bytes();
+}
+
+#elif defined(__APPLE__)
 
 #include <malloc/malloc.h>
 #define HAVE_HEAP_IN_USE 1
@@ -173,6 +192,49 @@ static void test_rejected_assumption(void) {
   yices_free_context(ctx);
 }
 
+/*
+ * If an exception stops the processing of a formula, then the context shall free the
+ * temporary objects that it allocated for this formula.
+ *
+ * f contains the product a * b, which a QF_LIA context rejects. The divisor K is too
+ * large for a 64bit rational, so a copy of K uses heap memory.
+ */
+#define K "1000000000000000000000000000001"
+
+static void test_rejected_division(const char *name, const char *f) {
+  context_t *ctx;
+  term_t t;
+  size_t before;
+  int i;
+
+  ctx = new_context("QF_LIA");
+  t = yices_parse_term(f);
+  if (t < 0) fail("parse failed");
+
+  before = 0;
+  for (i=0; i<WARMUP + ROUNDS; i++) {
+    if (i == WARMUP) before = heap_in_use();
+    if (yices_push(ctx) < 0) fail("push failed");
+    if (yices_assert_formula(ctx, t) >= 0) fail("expected an error");
+    yices_clear_error();
+    if (yices_pop(ctx) < 0) fail("pop failed");
+  }
+  check_growth(name, before, heap_in_use());
+
+  yices_free_context(ctx);
+}
+
+static void test_rejected_divisions(void) {
+  yices_set_term_name(yices_new_uninterpreted_term(yices_int_type()), "a");
+  yices_set_term_name(yices_new_uninterpreted_term(yices_int_type()), "b");
+  yices_set_term_name(yices_new_uninterpreted_term(yices_bool_type()), "p");
+
+  test_rejected_division("div", "(> (div (* a b) " K ") 0)");
+  test_rejected_division("mod", "(> (mod (* a b) " K ") 0)");
+  test_rejected_division("divides", "(divides " K " (* a b))");
+  test_rejected_division("nested divides", "(or p (divides " K " (* a b)))");
+}
+
 int main(void) {
   if (!HAVE_HEAP_IN_USE) {
     return 1; /* skipped */
@@ -180,6 +242,7 @@ int main(void) {
   yices_init();
   test_trivially_unsat_ite();
   test_rejected_assumption();
+  test_rejected_divisions();
   yices_exit();
   if (failures > 0) return 2;
   printf("ok\n");
