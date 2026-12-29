@@ -501,6 +501,9 @@ static void check_delegate_was_called(context_t *ctx) {
 }
 
 /*
+ * When Yices copies a clause that the core marked as true to a SAT delegate, Yices shall add
+ * the original literals of the clause to the delegate.
+ *
  * After a push, the core keeps the clauses that are true at the base level,
  * but it marks them. A marked clause must not make the delegate answer unsat.
  */
@@ -524,6 +527,9 @@ static void check_true_clause_after_push_case(const char *delegate, const char *
 }
 
 /*
+ * When Yices copies a clause that the core marked as true to a SAT delegate, Yices shall add
+ * the original literals of the clause to the delegate.
+ *
  * The clauses that contain a are true in the first check and not in the second check.
  * The delegate must have them in the second check.
  */
@@ -552,6 +558,9 @@ static void check_true_clause_restored_by_pop_case(const char *delegate, const c
 }
 
 /*
+ * When a check uses a SAT delegate from an earlier check, the context shall add to the delegate
+ * each clause that the core received after the earlier check.
+ *
  * At base level 0, the core deletes the clauses that contain a when a is asserted.
  * The delegate must still receive the clause that is asserted after a.
  */
@@ -577,8 +586,10 @@ static void check_new_clause_after_deletion_case(const char *delegate, const cha
 }
 
 /*
- * After a pop, a variable of a new assertion must not get the index of the selector of the
- * popped level. The delegate keeps this selector false forever.
+ * While a SAT delegate is live, the context shall not map a core variable to the delegate
+ * variable of a selector.
+ *
+ * The delegate keeps the selector of a popped level false forever.
  *
  * Each level forces all its variables to be true. The second level has more variables than
  * the first level, so its variables use the indices that follow the first level.
@@ -611,8 +622,10 @@ static void check_selector_index_not_reused_case(const char *delegate, uint32_t 
 }
 
 /*
- * In interactive mode, the values of the delegate's model must not stay in the core
- * after the check. Here, a can be true or false. We assert the opposite of its value.
+ * When `smt_clear` is called, `smt_clear` shall remove from the core each value that came from
+ * the model of a SAT delegate.
+ *
+ * Here, a can be true or false. We assert the opposite of its value.
  */
 static void check_interactive_assert_after_model_case(const char *delegate, const char *mode) {
   context_t *ctx;
@@ -661,8 +674,10 @@ static term_t new_factoring_formula(uint32_t c) {
 }
 
 /*
- * In interactive mode, each check bit-blasts inside an internal push. The core removes the
- * new variables and clauses after the check. The delegate must not use them in the next check.
+ * When the core removes the level that a check pushed, the context shall exclude the clauses of
+ * that level from later checks of the SAT delegate.
+ *
+ * In interactive mode, each check bit-blasts inside such a level.
  */
 static void check_interactive_repeated_checks_case(const char *delegate, const char *mode) {
   context_t *ctx;
@@ -689,7 +704,8 @@ static void check_interactive_repeated_checks_case(const char *delegate, const c
 }
 
 /*
- * The DIMACS export must print a marked clause with its literals, not as an empty clause.
+ * When `dimacs_print_clause` prints a clause that the core marked as true, `dimacs_print_clause`
+ * shall print the original literals of the clause.
  */
 static void check_dimacs_export_after_push_case(void) {
   context_t *ctx;

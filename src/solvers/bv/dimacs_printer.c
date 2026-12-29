@@ -42,6 +42,9 @@ void dimacs_print_literal(FILE *f, literal_t l) {
 /*
  * Print clause c in DIMACS format:
  * - print all literals then add '0' + newline as end marker
+ *
+ * When `dimacs_print_clause` prints a clause that the core marked as true, `dimacs_print_clause`
+ * shall print the original literals of the clause.
  */
 void dimacs_print_clause(FILE *f, clause_t *cl) {
   uint32_t i;

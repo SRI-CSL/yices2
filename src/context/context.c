@@ -7425,6 +7425,9 @@ void context_stop_search(context_t *ctx) {
 
 
 /*
+ * When the core removes the level that a check pushed, the context shall exclude the clauses of
+ * that level from later checks of the SAT delegate.
+ *
  * In clean-interrupt mode, start_search pushes the core, and smt_cleanup, smt_clear, and
  * smt_clear_unsat pop it. Notify the SAT delegate state of this pop.
  * - level = base level of the core before the call to one of these functions

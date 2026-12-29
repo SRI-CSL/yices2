@@ -807,6 +807,9 @@ static bvar_t delegate_new_vars(sat_delegate_state_t *st, uint32_t n) {
 /*
  * Extend the variable map to the core variables 0 to nvars-1.
  *
+ * While a SAT delegate is live, the context shall not map a core variable to the delegate
+ * variable of a selector.
+ *
  * After a pop, the core reuses the indices of the variables that it removed. The delegate
  * keeps the selector of a popped level false forever. So a selector is a delegate variable
  * that is not in the map. Then a core variable never gets the index of a selector.
@@ -862,6 +865,10 @@ static void set_delegate_assumption_state(smt_core_t *core, uint32_t n, const li
   }
 }
 
+/*
+ * When Yices copies a clause that the core marked as true to a SAT delegate, Yices shall add
+ * the original literals of the clause to the delegate.
+ */
 static void delegate_add_clause_with_guard(sat_delegate_state_t *st, const clause_t *c, literal_t guard) {
   delegate_t *delegate;
   uint32_t i;
@@ -898,6 +905,9 @@ static void delegate_forward_clause_range(sat_delegate_state_t *st, smt_core_t *
 
   if (level == 0) {
     /*
+     * When a check uses a SAT delegate from an earlier check, the context shall add to the delegate
+     * each clause that the core received after the earlier check.
+     *
      * At base level 0, the core deletes true clauses and shifts the other clauses down.
      * We do not know how many of the deleted clauses were forwarded. We assume that all of
      * them were. So we may forward a clause twice, but we do not miss a new clause.

@@ -897,6 +897,9 @@ static void copy_binary_clauses(delegate_t *d, smt_core_t *core, literal_t g) {
  * Copy one clause c:
  * - we make an intermediate copy in d->vector in case the 
  *   SAT solver modifies the input array
+ *
+ * When Yices copies a clause that the core marked as true to a SAT delegate, Yices shall add
+ * the original literals of the clause to the delegate.
  */
 static void copy_clause(delegate_t *d, const clause_t *c, literal_t g) {
   uint32_t i;

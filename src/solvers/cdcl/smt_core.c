@@ -5599,8 +5599,13 @@ void smt_clear(smt_core_t *s) {
   // Give a chance to the theory solver to cleanup its own state
   s->th_ctrl.clear(s->th_solver);
 
-  // Clear the assignment. A delegate's model is not on the propagation stack,
-  // so backtracking does not clear it.
+  /*
+   * When `smt_clear` is called, `smt_clear` shall remove from the core each value that came from
+   * the model of a SAT delegate.
+   *
+   * The model of a delegate is not on the propagation stack, so backtracking does not
+   * remove its values.
+   */
   backtrack_to_base_level(s);
   reset_external_model_values(s);
 
