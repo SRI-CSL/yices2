@@ -794,10 +794,7 @@ static void eval_smt2_divisible(tstack_t *stack, stack_elem_t *f, uint32_t n) {
 /*
  * n-ary division: [/ x1 x2 ... xn]
  *
- * This is interpreted as left-associative:
- * (/ a b c) is (/ (/ a b) c)
- *
- * We rewrite this to (/ a (* b c))
+ * This is left-associative: (/ a b c) is (/ (/ a b) c).
  */
 static void check_smt2_mk_division(tstack_t *stack, stack_elem_t *f, uint32_t n) {
   check_op(stack, MK_DIVISION);
@@ -805,65 +802,24 @@ static void check_smt2_mk_division(tstack_t *stack, stack_elem_t *f, uint32_t n)
 }
 
 /*
- * Auxiliary function: compute the divisor = product f[0] x ... x f[n-1]
- * If the divisor is a non-zero rational, it is returned in d and the function
- * returns NULL_TERM
- * Otherwise, the function leaves d unchanged and returns a term equal to the divisor
+ * Requirement:
+ * - When `yices_smt2` reads a term `(/ t1 ... tn)` with n > 2, `yices_smt2`
+ *   shall give that term the value of `(/ (/ t1 ... tn-1) tn)` in every model.
+ *
+ * We fold left. (/ a (* b c)) is not (/ (/ a b) c): a divisor can be 0,
+ * and (/ t 0) can have any value for each t.
  */
-static term_t make_divisor_product(tstack_t *stack, stack_elem_t *f, uint32_t n, rational_t *d) {
-  rba_buffer_t *b;
-  mono_t *m;
-  uint32_t i;
-  term_t t;
-
-  assert(n >= 1);
-
-  t = NULL_TERM;
-  if (n == 1) {
-    if (elem_is_nz_constant(f, d)) {
-      assert(q_is_nonzero(d));
-    } else {
-      t = get_term(stack, f);
-    }
-  } else {
-    // compute the product f[0] x ... x f[n-1]
-    b = yices_new_arith_buffer();
-    assert(rba_buffer_is_zero(b));
-
-    // note: this loop may fail and call longjmp
-    // but the buffer b will be deleted on a call to yices_exit
-    // so there's no risk of memory leak.
-    add_elem(stack, b, f);
-    for (i=1; i<n; i++) {
-      mul_elem(stack, b, f+i);
-    }
-
-    if (rba_buffer_is_nonzero(b)) {
-      // b is a non-zero constant
-      m = rba_buffer_get_constant_mono(b);
-      assert(m != NULL);
-      q_set(d, &m->coeff);
-      assert(q_is_nonzero(d));
-    } else {
-      t = arith_buffer_get_term(b);
-    }
-    yices_free_arith_buffer(b);
-  }
-
-  return t;
-}
-
 static void eval_smt2_mk_division(tstack_t *stack, stack_elem_t *f, uint32_t n) {
   rba_buffer_t *b;
   rational_t divider;
-  term_t t1, t2, t;
+  term_t t, t2;
+  uint32_t i;
 
   assert(n >= 2);
 
   q_init(&divider);
-  t2 = make_divisor_product(stack, f+1, n-1, &divider);
-  if (t2 == NULL_TERM) {
-    // division by a constant
+  if (n == 2 && elem_is_nz_constant(f+1, &divider)) {
+    // division by a non-zero constant
     assert(q_is_nonzero(&divider));
     if (f->tag == TAG_RATIONAL) {
       q_div(&f->val.rational, &divider);
@@ -876,12 +832,16 @@ static void eval_smt2_mk_division(tstack_t *stack, stack_elem_t *f, uint32_t n) 
       set_arith_result(stack, b);
     }
   } else {
-    // the divisor is t2
-    t1 = get_term(stack, f);
-    t = _o_yices_division(t1, t2);
+    // build the divisor term first: another order changes the term ids
+    t2 = get_term(stack, f+1);
+    t = _o_yices_division(get_term(stack, f), t2);
     check_term(stack, t);
+    for (i=2; i<n; i++) {
+      t = _o_yices_division(t, get_term(stack, f+i));
+      check_term(stack, t);
+    }
     tstack_pop_frame(stack);
-    set_term_result(stack,  t);
+    set_term_result(stack, t);
   }
 
   /*
