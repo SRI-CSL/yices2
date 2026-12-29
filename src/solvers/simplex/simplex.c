@@ -7059,9 +7059,6 @@ static bool simplex_try_naive_integer_search(simplex_solver_t *solver) {
    * - If `simplex_try_naive_integer_search` returns false, then
    *   `simplex_try_naive_integer_search` shall leave the value of every
    *   variable as it was when it was called.
-   *
-   * The search moves variables before it knows whether it succeeds.
-   * We save the assignment here and restore it if the search fails.
    */
   nvars = vtbl->nvars;
   saved = (xrational_t *) safe_malloc(nvars * sizeof(xrational_t));

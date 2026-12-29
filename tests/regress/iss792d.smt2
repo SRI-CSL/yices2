@@ -2,7 +2,6 @@
 ; If `simplex_try_naive_integer_search` returns false, then
 ; `simplex_try_naive_integer_search` shall leave the value of every variable as
 ; it was when it was called.
-; A model: x0 = 6, x1 = -1, x2 = 6, x3 = 0, g(-1, 6) = -31, g(6, -1) = -25.
 (set-logic QF_UFLIA)
 (declare-const x0 Int)
 (declare-const x1 Int)
