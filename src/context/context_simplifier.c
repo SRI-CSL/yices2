@@ -3363,22 +3363,26 @@ void analyze_diff_logic(context_t *ctx, bool idl) {
  ******************/
 
 /*
- * Allocate a conditional descriptor from the store
+ * Allocate a conditional descriptor on the object stack
+ * - if an exception occurs, reset_objstack deletes the descriptor
+ *
+ * If an exception stops the processing of a formula, then the context shall free the
+ * temporary objects that it allocated for this formula.
  */
 static conditional_t *new_conditional(context_t *ctx) {
   conditional_t *d;
 
-  d = objstore_alloc(&ctx->cstore);
+  d = objstack_alloc(&ctx->ostack, sizeof(conditional_t), (cleaner_t) delete_conditional);
   init_conditional(d, ctx->terms);
   return d;
 }
 
 /*
  * Free conditional descriptor d
+ * - d must be the last object allocated on the object stack
  */
 void context_free_conditional(context_t *ctx, conditional_t *d) {
-  delete_conditional(d);
-  objstore_free(&ctx->cstore, d);
+  objstack_pop(&ctx->ostack);
 }
 
 /*
