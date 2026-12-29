@@ -92,6 +92,9 @@ static void check_growth(const char *name, size_t before, size_t after) {
 }
 
 /*
+ * If an exception stops the processing of a formula, then the context shall free the
+ * temporary objects that it allocated for this formula.
+ *
  * x = 2, not q, (ite (x = 1) p (ite (x = 2) q r)) is trivially unsat.
  * The nested ite becomes a conditional descriptor because x is wider than 64 bits.
  */
@@ -131,6 +134,9 @@ static void test_trivially_unsat_ite(void) {
 }
 
 /*
+ * If an exception stops the processing of a formula, then the context shall free the
+ * temporary objects that it allocated for this formula.
+ *
  * The assumption (h (ite p (ite b x y) z)) > 0 has a bitvector atom b.
  * A QF_UFLRA context rejects b when it flattens the nested ite.
  */

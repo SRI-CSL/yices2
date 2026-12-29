@@ -3365,6 +3365,9 @@ void analyze_diff_logic(context_t *ctx, bool idl) {
 /*
  * Allocate a conditional descriptor on the object stack
  * - if an exception occurs, reset_objstack deletes the descriptor
+ *
+ * If an exception stops the processing of a formula, then the context shall free the
+ * temporary objects that it allocated for this formula.
  */
 static conditional_t *new_conditional(context_t *ctx) {
   conditional_t *d;
