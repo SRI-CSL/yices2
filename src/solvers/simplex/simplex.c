@@ -7035,7 +7035,8 @@ static bool simplex_try_naive_integer_search(simplex_solver_t *solver) {
   ivector_t aux;
   arith_vartable_t *vtbl;
   matrix_t *matrix;
-  uint32_t i, j, n;
+  xrational_t *saved;
+  uint32_t i, j, n, nvars;
   thvar_t x;
   bool ok;
 
@@ -7052,6 +7053,19 @@ static bool simplex_try_naive_integer_search(simplex_solver_t *solver) {
 
   vtbl = &solver->vtbl;
   matrix = &solver->matrix;
+
+  /*
+   * Requirement:
+   * - If `simplex_try_naive_integer_search` returns false, then
+   *   `simplex_try_naive_integer_search` shall leave the value of every
+   *   variable as it was when it was called.
+   */
+  nvars = vtbl->nvars;
+  saved = (xrational_t *) safe_malloc(nvars * sizeof(xrational_t));
+  for (i=0; i<nvars; i++) {
+    xq_init(saved + i);
+    xq_set(saved + i, arith_var_value(vtbl, i));
+  }
 
   init_ivector(&aux, 20);
 
@@ -7083,6 +7097,19 @@ static bool simplex_try_naive_integer_search(simplex_solver_t *solver) {
   }
 
   delete_ivector(&aux);
+
+  if (!ok) {
+    for (i=0; i<nvars; i++) {
+      set_arith_var_value(vtbl, i, saved + i);
+      if (matrix_is_nonbasic_var(matrix, i)) {
+        simplex_set_bound_flags(solver, i);
+      }
+    }
+  }
+  for (i=0; i<nvars; i++) {
+    xq_clear(saved + i);
+  }
+  safe_free(saved);
 
 #if DEBUG
   check_assignment(solver);
