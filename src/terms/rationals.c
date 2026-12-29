@@ -1526,10 +1526,15 @@ bool q_divides(const rational_t *r1, const rational_t *r2) {
   rational_t aux;
   bool divides;
 
+  /*
+   * Requirement:
+   * - While the divisor r1 of `q_divides` is non-zero, if r2/r1 is not an
+   *   integer, then `q_divides` shall return false.
+   */
   if (r1->s.den == ONE_DEN && (r1->s.num == 1 || r1->s.num == -1)) {
     assert(is_rat32(r1));
-    // r1 is +1 or -1
-    return true;
+    // r1 is +1 or -1: r2/r1 is an integer iff r2 is
+    return q_is_integer(r2);
   }
 
   q_init(&aux);
