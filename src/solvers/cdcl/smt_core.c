@@ -5599,17 +5599,18 @@ void smt_clear(smt_core_t *s) {
   // Give a chance to the theory solver to cleanup its own state
   s->th_ctrl.clear(s->th_solver);
 
+  // Clear the assignment. A delegate's model is not on the propagation stack,
+  // so backtracking does not clear it.
+  backtrack_to_base_level(s);
+  reset_external_model_values(s);
+
   /*
    * In clean-interrupt mode, we restore the state to what it was
-   * before the search started. This also backtracks to the base_level
-   * and clears the current assignment.
+   * before the search started.
    */
   if ((s->option_flag & CLEAN_INTERRUPT_MASK) != 0) {
     smt_interrupt_pop(s);
   } else {
-    // no state to restore. Just backtrack and clear the assignment
-    backtrack_to_base_level(s);
-    reset_external_model_values(s);
     if (s->assumptions) {
       // remove the assumptions
       s->has_assumptions = false;

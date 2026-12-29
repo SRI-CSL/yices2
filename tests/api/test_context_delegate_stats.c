@@ -40,7 +40,8 @@ static bool supports_append_mode(const char *delegate) {
   return strcmp(delegate, "y2sat") == 0 || is_incremental_delegate_name(delegate);
 }
 
-static context_t *new_qfbv_pushpop_context_with_delegate(const char *delegate, const char *incremental_mode) {
+static context_t *new_qfbv_context_with_delegate(const char *mode, const char *delegate,
+                                                 const char *incremental_mode) {
   ctx_config_t *config;
   context_t *ctx;
 
@@ -48,7 +49,7 @@ static context_t *new_qfbv_pushpop_context_with_delegate(const char *delegate, c
   assert(config != NULL);
 
   assert(yices_default_config_for_logic(config, "QF_BV") == 0);
-  assert(yices_set_config(config, "mode", "push-pop") == 0);
+  assert(yices_set_config(config, "mode", mode) == 0);
   assert(yices_set_config(config, "sat-delegate", delegate) == 0);
   if (incremental_mode != NULL) {
     assert(yices_set_config(config, "sat-delegate-incremental-mode", incremental_mode) == 0);
@@ -59,6 +60,10 @@ static context_t *new_qfbv_pushpop_context_with_delegate(const char *delegate, c
 
   yices_free_config(config);
   return ctx;
+}
+
+static context_t *new_qfbv_pushpop_context_with_delegate(const char *delegate, const char *incremental_mode) {
+  return new_qfbv_context_with_delegate("push-pop", delegate, incremental_mode);
 }
 
 static term_t new_branching_sat_formula(void) {
@@ -606,6 +611,84 @@ static void check_selector_index_not_reused_case(const char *delegate, uint32_t 
 }
 
 /*
+ * In interactive mode, the values of the delegate's model must not stay in the core
+ * after the check. Here, a can be true or false. We assert the opposite of its value.
+ */
+static void check_interactive_assert_after_model_case(const char *delegate, const char *mode) {
+  context_t *ctx;
+  model_t *model;
+  term_t a, u[3], v[3];
+  int32_t val;
+
+  a = new_bool_assumption();
+  new_bool_terms(3, u);
+  new_bool_terms(3, v);
+
+  ctx = new_qfbv_context_with_delegate("interactive", delegate, mode);
+  assert_sign_patterns(ctx, a, u, 0, 1);
+  assert_sign_patterns(ctx, NULL_TERM, v, 0, 7);
+  expect_status(ctx, NULL, YICES_STATUS_SAT);
+  check_delegate_was_called(ctx);
+
+  model = yices_get_model(ctx, true);
+  assert(model != NULL);
+  assert(yices_get_bool_value(model, a, &val) == 0);
+  yices_free_model(model);
+
+  assert(yices_assert_formula(ctx, val ? yices_not(a) : a) == 0);
+  expect_status(ctx, NULL, YICES_STATUS_SAT);
+
+  yices_free_context(ctx);
+}
+
+/*
+ * Formula x * y = c with 1 < x < y, on fresh 8-bit variables and with no overflow
+ * - it is satisfiable if c is 35 or 77
+ * - it is unsatisfiable if c is a prime number
+ */
+static term_t new_factoring_formula(uint32_t c) {
+  type_t bv8;
+  term_t x, y, f[3];
+
+  bv8 = yices_bv_type(8);
+  x = yices_new_uninterpreted_term(bv8);
+  y = yices_new_uninterpreted_term(bv8);
+  f[0] = yices_bveq_atom(yices_bvmul(yices_zero_extend(x, 8), yices_zero_extend(y, 8)),
+                         yices_bvconst_uint32(16, c));
+  f[1] = yices_bvgt_atom(x, yices_bvconst_uint32(8, 1));
+  f[2] = yices_bvgt_atom(y, x);
+  return yices_and(3, f);
+}
+
+/*
+ * In interactive mode, each check bit-blasts inside an internal push. The core removes the
+ * new variables and clauses after the check. The delegate must not use them in the next check.
+ */
+static void check_interactive_repeated_checks_case(const char *delegate, const char *mode) {
+  context_t *ctx;
+  uint32_t i;
+
+  ctx = new_qfbv_context_with_delegate("interactive", delegate, mode);
+  for (i=0; i<3; i++) {
+    assert(yices_assert_formula(ctx, new_factoring_formula(35)) == 0);
+    expect_status(ctx, NULL, YICES_STATUS_SAT);
+  }
+  check_delegate_was_called(ctx);
+
+  assert(yices_push(ctx) == 0);
+  assert(yices_assert_formula(ctx, new_factoring_formula(37)) == 0);
+  expect_status(ctx, NULL, YICES_STATUS_UNSAT);
+  assert(yices_pop(ctx) == 0);
+
+  assert(yices_assert_formula(ctx, new_factoring_formula(77)) == 0);
+  expect_status(ctx, NULL, YICES_STATUS_SAT);
+  assert(yices_assert_formula(ctx, new_factoring_formula(41)) == 0);
+  expect_status(ctx, NULL, YICES_STATUS_UNSAT);
+
+  yices_free_context(ctx);
+}
+
+/*
  * The DIMACS export must print a marked clause with its literals, not as an empty clause.
  */
 static void check_dimacs_export_after_push_case(void) {
@@ -641,6 +724,8 @@ static void check_clause_forwarding_cases(const char *delegate, const char *mode
   check_true_clause_after_push_case(delegate, mode);
   check_true_clause_restored_by_pop_case(delegate, mode);
   check_new_clause_after_deletion_case(delegate, mode);
+  check_interactive_assert_after_model_case(delegate, mode);
+  check_interactive_repeated_checks_case(delegate, mode);
 }
 
 int main(void) {

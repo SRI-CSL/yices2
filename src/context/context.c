@@ -7425,15 +7425,30 @@ void context_stop_search(context_t *ctx) {
 
 
 /*
+ * In clean-interrupt mode, start_search pushes the core, and smt_cleanup, smt_clear, and
+ * smt_clear_unsat pop it. Notify the SAT delegate state of this pop.
+ * - level = base level of the core before the call to one of these functions
+ */
+static void context_notify_core_pop(context_t *ctx, uint32_t level) {
+  if (smt_base_level(ctx->core) < level) {
+    context_sat_delegate_state_pop(ctx, level);
+  }
+}
+
+/*
  * Cleanup: restore ctx to a good state after check_context
  * is interrupted.
  */
 void context_cleanup(context_t *ctx) {
+  uint32_t level;
+
   // restore the state to IDLE, propagate to all solvers (via pop)
   assert(context_supports_cleaninterrupt(ctx));
   context_invalidate_unsat_core_cache(ctx);
   if (ctx->mcsat == NULL) {
+    level = smt_base_level(ctx->core);
     smt_cleanup(ctx->core);
+    context_notify_core_pop(ctx, level);
   } else {
     mcsat_clear(ctx->mcsat);
   }
@@ -7447,11 +7462,15 @@ void context_cleanup(context_t *ctx) {
  * - reset the status to IDLE
  */
 void context_clear(context_t *ctx) {
+  uint32_t level;
+
   assert(context_supports_multichecks(ctx));
   ctx->arith_model_built = false;
   context_invalidate_unsat_core_cache(ctx);
   if (ctx->mcsat == NULL) {
+    level = smt_base_level(ctx->core);
     smt_clear(ctx->core);
+    context_notify_core_pop(ctx, level);
   } else {
     mcsat_clear(ctx->mcsat);
   }
@@ -7472,9 +7491,13 @@ void context_clear(context_t *ctx) {
  *   in a state with core base level = context base level + 1.
  */
 void context_clear_unsat(context_t *ctx) {
+  uint32_t level;
+
   context_invalidate_unsat_core_cache(ctx);
   if (ctx->mcsat == NULL) {
+    level = smt_base_level(ctx->core);
     smt_clear_unsat(ctx->core);
+    context_notify_core_pop(ctx, level);
     assert(smt_base_level(ctx->core) == ctx->base_level);
   } else {
     mcsat_clear(ctx->mcsat);
