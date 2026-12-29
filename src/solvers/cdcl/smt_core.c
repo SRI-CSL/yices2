@@ -5600,16 +5600,22 @@ void smt_clear(smt_core_t *s) {
   s->th_ctrl.clear(s->th_solver);
 
   /*
+   * When `smt_clear` is called, `smt_clear` shall remove from the core each value that came from
+   * the model of a SAT delegate.
+   *
+   * The model of a delegate is not on the propagation stack, so backtracking does not
+   * remove its values.
+   */
+  backtrack_to_base_level(s);
+  reset_external_model_values(s);
+
+  /*
    * In clean-interrupt mode, we restore the state to what it was
-   * before the search started. This also backtracks to the base_level
-   * and clears the current assignment.
+   * before the search started.
    */
   if ((s->option_flag & CLEAN_INTERRUPT_MASK) != 0) {
     smt_interrupt_pop(s);
   } else {
-    // no state to restore. Just backtrack and clear the assignment
-    backtrack_to_base_level(s);
-    reset_external_model_values(s);
     if (s->assumptions) {
       // remove the assumptions
       s->has_assumptions = false;

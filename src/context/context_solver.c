@@ -668,11 +668,13 @@ typedef struct sat_delegate_state_s {
   bool true_forwarded;
   bool checked_once;
   uint32_t delegate_nvars;
+  ivector_t var_map;        // var_map.data[x] = delegate variable for the core variable x
   uint32_t size;
-  bvar_t *act_var;
+  bvar_t *act_var;          // selectors: delegate variables that are not in var_map
   uint32_t *fwd_units;
   uint32_t *fwd_bins;
   uint32_t *fwd_clauses;
+  uint64_t clauses_deleted; // core->stats.prob_clauses_deleted when we last forwarded clauses
   ivector_t assumptions;
   ivector_t failed;
 } sat_delegate_state_t;
@@ -709,6 +711,7 @@ void context_sat_delegate_state_cleanup(context_t *ctx) {
   safe_free(st->fwd_units);
   safe_free(st->fwd_bins);
   safe_free(st->fwd_clauses);
+  delete_ivector(&st->var_map);
   delete_ivector(&st->assumptions);
   delete_ivector(&st->failed);
   safe_free(st);
@@ -733,6 +736,8 @@ static sat_delegate_state_t *context_get_sat_delegate_state(context_t *ctx) {
     st->fwd_units = NULL;
     st->fwd_bins = NULL;
     st->fwd_clauses = NULL;
+    st->clauses_deleted = 0;
+    init_ivector(&st->var_map, 0);
     init_ivector(&st->assumptions, 0);
     init_ivector(&st->failed, 0);
     ctx->sat_delegate_state = st;
@@ -786,6 +791,58 @@ static void context_import_delegate_model(smt_core_t *core, delegate_t *d) {
   }
 }
 
+/*
+ * Allocate n fresh variables in the delegate
+ * - return the index of the first one
+ */
+static bvar_t delegate_new_vars(sat_delegate_state_t *st, uint32_t n) {
+  bvar_t x;
+
+  x = st->delegate_nvars;
+  delegate_add_vars(&st->delegate, n);
+  st->delegate_nvars += n;
+  return x;
+}
+
+/*
+ * Extend the variable map to the core variables 0 to nvars-1.
+ *
+ * While a SAT delegate is live, the context shall not map a core variable to the delegate
+ * variable of a selector.
+ *
+ * After a pop, the core reuses the indices of the variables that it removed. The delegate
+ * keeps the selector of a popped level false forever. So a selector is a delegate variable
+ * that is not in the map. Then a core variable never gets the index of a selector.
+ */
+static void delegate_map_core_vars(sat_delegate_state_t *st, uint32_t nvars) {
+  uint32_t i, n;
+  bvar_t x;
+
+  n = st->var_map.size;
+  if (n < nvars) {
+    x = delegate_new_vars(st, nvars - n);
+    for (i=n; i<nvars; i++) {
+      ivector_push(&st->var_map, x + (i - n));
+    }
+  }
+}
+
+/*
+ * Convert a core literal to a delegate literal
+ */
+static inline literal_t delegate_literal(const sat_delegate_state_t *st, literal_t l) {
+  assert(var_of(l) < st->var_map.size);
+  return mk_lit(st->var_map.data[var_of(l)], sign_of_lit(l));
+}
+
+static void context_import_mapped_delegate_model(smt_core_t *core, sat_delegate_state_t *st) {
+  bvar_t x;
+
+  for (x=0; x<num_vars(core); x++) {
+    set_bvar_value(core, x, delegate_get_value(&st->delegate, st->var_map.data[x]));
+  }
+}
+
 static void set_delegate_assumption_state(smt_core_t *core, uint32_t n, const literal_t *assumptions,
                                           smt_status_t stat, const ivector_t *failed) {
   if (n == 0) {
@@ -808,20 +865,26 @@ static void set_delegate_assumption_state(smt_core_t *core, uint32_t n, const li
   }
 }
 
-static void delegate_add_clause_with_guard(delegate_t *delegate, const clause_t *c, literal_t guard) {
+/*
+ * When Yices copies a clause that the core marked as true to a SAT delegate, Yices shall add
+ * the original literals of the clause to the delegate.
+ */
+static void delegate_add_clause_with_guard(sat_delegate_state_t *st, const clause_t *c, literal_t guard) {
+  delegate_t *delegate;
   uint32_t i;
   literal_t l;
 
+  delegate = &st->delegate;
   ivector_reset(&delegate->buffer);
   if (guard != true_literal) {
     ivector_push(&delegate->buffer, guard);
   }
   i = 0;
-  l = c->cl[0];
+  l = clause_literal(c, 0);
   while (l >= 0) {
-    ivector_push(&delegate->buffer, l);
+    ivector_push(&delegate->buffer, delegate_literal(st, l));
     i ++;
-    l = c->cl[i];
+    l = clause_literal(c, i);
   }
   delegate->add_clause(delegate->solver, delegate->buffer.size, delegate->buffer.data);
 }
@@ -830,12 +893,29 @@ static void delegate_forward_clause_range(sat_delegate_state_t *st, smt_core_t *
                                           uint32_t level,
                                           uint32_t end_units, uint32_t end_bins, uint32_t end_clauses,
                                           literal_t guard) {
+  uint64_t deleted;
   uint32_t i;
+  literal_t l1, l2;
   bool forwarded;
 
   if (!st->true_forwarded) {
     st->delegate.add_unit_clause(st->delegate.solver, true_literal);
     st->true_forwarded = true;
+  }
+
+  if (level == 0) {
+    /*
+     * When a check uses a SAT delegate from an earlier check, the context shall add to the delegate
+     * each clause that the core received after the earlier check.
+     *
+     * At base level 0, the core deletes true clauses and shifts the other clauses down.
+     * We do not know how many of the deleted clauses were forwarded. We assume that all of
+     * them were. So we may forward a clause twice, but we do not miss a new clause.
+     */
+    deleted = core->stats.prob_clauses_deleted - st->clauses_deleted;
+    st->clauses_deleted = core->stats.prob_clauses_deleted;
+    st->fwd_clauses[0] = (st->fwd_clauses[0] > deleted) ? st->fwd_clauses[0] - (uint32_t) deleted : 0;
+    assert(st->fwd_clauses[0] <= end_clauses);
   }
 
   forwarded = (core->inconsistent && st->fwd_units[level] == 0 && st->fwd_bins[level] == 0 && st->fwd_clauses[level] == 0) ||
@@ -855,28 +935,28 @@ static void delegate_forward_clause_range(sat_delegate_state_t *st, smt_core_t *
   }
 
   for (i=st->fwd_units[level]; i<end_units; i++) {
+    l1 = delegate_literal(st, core->stack.lit[i]);
     if (guard == true_literal) {
-      st->delegate.add_unit_clause(st->delegate.solver, core->stack.lit[i]);
+      st->delegate.add_unit_clause(st->delegate.solver, l1);
     } else {
-      st->delegate.add_binary_clause(st->delegate.solver, guard, core->stack.lit[i]);
+      st->delegate.add_binary_clause(st->delegate.solver, guard, l1);
     }
   }
   st->fwd_units[level] = end_units;
 
   for (i=st->fwd_bins[level]; i<end_bins; i += 2) {
+    l1 = delegate_literal(st, core->binary_clauses.data[i]);
+    l2 = delegate_literal(st, core->binary_clauses.data[i+1]);
     if (guard == true_literal) {
-      st->delegate.add_binary_clause(st->delegate.solver, core->binary_clauses.data[i], core->binary_clauses.data[i+1]);
+      st->delegate.add_binary_clause(st->delegate.solver, l1, l2);
     } else {
-      st->delegate.add_ternary_clause(st->delegate.solver, guard, core->binary_clauses.data[i], core->binary_clauses.data[i+1]);
+      st->delegate.add_ternary_clause(st->delegate.solver, guard, l1, l2);
     }
   }
   st->fwd_bins[level] = end_bins;
 
-  if (level == 0 && st->fwd_clauses[level] > end_clauses) {
-    st->fwd_clauses[level] = end_clauses;
-  }
   for (i=st->fwd_clauses[level]; i<end_clauses; i++) {
-    delegate_add_clause_with_guard(&st->delegate, core->problem_clauses[i], guard);
+    delegate_add_clause_with_guard(st, core->problem_clauses[i], guard);
   }
   st->fwd_clauses[level] = end_clauses;
 }
@@ -891,17 +971,15 @@ static void sat_delegate_state_close(sat_delegate_state_t *st) {
   st->stale = false;
   st->checked_once = false;
   st->delegate_nvars = 0;
+  ivector_reset(&st->var_map);
   sat_delegate_state_reset_cursors(st);
 }
 
 static bool context_prepare_append_delegate(context_t *ctx, sat_delegate_state_t *st, const char *sat_solver,
                                             uint32_t verbosity) {
   smt_core_t *core;
-  uint32_t nvars;
-  uint32_t nnew;
 
   core = ctx->core;
-  nvars = num_vars(core);
 
   if (st->live && (st->mode != ctx->sat_delegate || st->exec_mode != SAT_DELEGATE_MODE_APPEND)) {
     sat_delegate_state_close(st);
@@ -913,7 +991,7 @@ static bool context_prepare_append_delegate(context_t *ctx, sat_delegate_state_t
       sat_delegate_state_close(st);
     }
     sat_delegate_state_grow(st, 0);
-    if (!init_delegate_incremental(&st->delegate, sat_solver, nvars)) {
+    if (!init_delegate_incremental(&st->delegate, sat_solver, 0)) {
       return false;
     }
     ctx->sat_delegate_stats.delegate_initializations ++;
@@ -921,16 +999,11 @@ static bool context_prepare_append_delegate(context_t *ctx, sat_delegate_state_t
     st->mode = ctx->sat_delegate;
     st->exec_mode = SAT_DELEGATE_MODE_APPEND;
     st->stale = false;
-    st->delegate_nvars = nvars;
     st->live = true;
     sat_delegate_state_reset_cursors(st);
   }
 
-  if (st->delegate_nvars < nvars) {
-    nnew = nvars - st->delegate_nvars;
-    delegate_add_vars(&st->delegate, nnew);
-    st->delegate_nvars = nvars;
-  }
+  delegate_map_core_vars(st, num_vars(core));
 
   sat_delegate_state_grow(st, 0);
   delegate_forward_clause_range(st, core, &ctx->sat_delegate_stats, 0, core->nb_unit_clauses,
@@ -944,13 +1017,12 @@ static bool context_prepare_append_delegate(context_t *ctx, sat_delegate_state_t
 static bool context_prepare_selector_delegate(context_t *ctx, sat_delegate_state_t *st, const char *sat_solver,
                                               uint32_t verbosity) {
   smt_core_t *core;
-  uint32_t d, k, nvars, nnew;
+  uint32_t d, k;
   uint32_t end_units, end_bins, end_clauses;
   trail_t *trail_data;
   literal_t guard;
 
   core = ctx->core;
-  nvars = num_vars(core);
   d = smt_base_level(core);
   trail_data = core->trail_stack.data;
 
@@ -960,7 +1032,7 @@ static bool context_prepare_selector_delegate(context_t *ctx, sat_delegate_state
 
   if (!st->live) {
     sat_delegate_state_grow(st, d);
-    if (!init_delegate_incremental(&st->delegate, sat_solver, nvars)) {
+    if (!init_delegate_incremental(&st->delegate, sat_solver, 0)) {
       return false;
     }
     ctx->sat_delegate_stats.delegate_initializations ++;
@@ -968,31 +1040,18 @@ static bool context_prepare_selector_delegate(context_t *ctx, sat_delegate_state
     st->mode = ctx->sat_delegate;
     st->exec_mode = SAT_DELEGATE_MODE_SELECTOR_FRAMES;
     st->stale = false;
-    st->delegate_nvars = nvars;
     st->live = true;
     sat_delegate_state_reset_cursors(st);
   }
 
-  if (st->delegate_nvars < nvars) {
-    nnew = nvars - st->delegate_nvars;
-    delegate_add_vars(&st->delegate, nnew);
-    st->delegate_nvars = nvars;
-  }
+  delegate_map_core_vars(st, num_vars(core));
 
   sat_delegate_state_grow(st, d);
   for (k=1; k<=d; k++) {
     if (st->act_var[k] == 0) {
-      /*
-       * Selectors must live in the SMT core's variable namespace too:
-       * otherwise a later bit-blasted assertion could reuse the same bvar.
-       */
-      do {
-        st->act_var[k] = create_boolean_variable(core);
-      } while (st->act_var[k] < st->delegate_nvars);
-      delegate_add_vars(&st->delegate, st->act_var[k] + 1 - st->delegate_nvars);
+      st->act_var[k] = delegate_new_vars(st, 1);
       delegate_freeze_literal(&st->delegate, pos_lit(st->act_var[k]));
       ctx->sat_delegate_stats.selector_variables ++;
-      st->delegate_nvars = st->act_var[k] + 1;
       st->fwd_units[k] = trail_data[k-1].nunits;
       st->fwd_bins[k] = trail_data[k-1].nbins;
       st->fwd_clauses[k] = trail_data[k-1].nclauses;
@@ -1092,7 +1151,7 @@ static smt_status_t check_with_persistent_delegate(context_t *ctx, const char *s
     }
   }
   for (i=0; i<n; i++) {
-    ivector_push(&st->assumptions, assumptions[i]);
+    ivector_push(&st->assumptions, delegate_literal(st, assumptions[i]));
   }
 
   if (st->assumptions.size == 0) {
@@ -1105,8 +1164,8 @@ static smt_status_t check_with_persistent_delegate(context_t *ctx, const char *s
         literal_t l = st->failed.data[i];
         uint32_t j;
         for (j=0; j<n; j++) {
-          if (l == assumptions[j]) {
-            ivector_push(&visible_failed, l);
+          if (l == delegate_literal(st, assumptions[j])) {
+            ivector_push(&visible_failed, assumptions[j]);
             break;
           }
         }
@@ -1123,7 +1182,7 @@ static smt_status_t check_with_persistent_delegate(context_t *ctx, const char *s
   set_smt_status(core, stat);
   set_delegate_assumption_state(core, n, assumptions, stat, &visible_failed);
   if (stat == YICES_STATUS_SAT) {
-    context_import_delegate_model(core, &st->delegate);
+    context_import_mapped_delegate_model(core, st);
   }
   st->checked_once = true;
 
