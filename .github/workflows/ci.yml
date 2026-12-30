@@ -7,6 +7,8 @@ on:
   pull_request:
     branches:
       - '**'
+  merge_group:
+    types: [checks_requested]
 
 jobs:
   build-push:
@@ -69,7 +71,7 @@ jobs:
           path-to-lcov: 'coverage.info'
 
   build-pr:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest]
@@ -127,7 +129,7 @@ jobs:
         if: matrix.mode == 'gcov' && matrix.config-opt == '--enable-mcsat'
         uses: ./.github/actions/coverage
       - name: Coveralls
-        if: matrix.mode == 'gcov' && matrix.config-opt == '--enable-mcsat'
+        if: github.event_name == 'pull_request' && matrix.mode == 'gcov' && matrix.config-opt == '--enable-mcsat'
         # Best-effort: don't fail CI on a Coveralls outage.
         continue-on-error: true
         uses: coverallsapp/github-action@v2.3.6
