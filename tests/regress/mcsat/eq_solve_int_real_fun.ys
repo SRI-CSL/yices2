@@ -1,0 +1,12 @@
+;; MCSAT solved (= (update a (k) 2) b) for b and replaced b by (update a (k) 2), a
+;; function with range int. (update b (i) -3/2) then became an update of an int
+;; function with -3/2, and MCSAT answered unsat. Satisfiable: k = i, (a j) = 0.
+(define a::(-> (bitvector 1) int))
+(define b::(-> (bitvector 1) real))
+(define i::(bitvector 1))
+(define j::(bitvector 1))
+(define k::(bitvector 1))
+(assert (= (update a (k) 2) b))
+(assert (/= i j))
+(assert (= ((update b (i) -3/2) j) 0))
+(check)
