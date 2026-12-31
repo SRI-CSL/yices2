@@ -1,0 +1,5 @@
+(define-type S0 (scalar s0_0 s0_1))
+(define f0::(-> S0 S0))
+(assert (/= (f0 s0_0) s0_0))
+(assert (/= (f0 s0_0) s0_1))
+(check)

@@ -1,0 +1,8 @@
+(define-type U2 (scalar p q))
+(define h::(-> U2 int))
+(define x::U2)
+(assert (= x p))
+(assert (= (h x) 3))
+(assert (= (h p) (h q)))
+(check)
+(eval (h q))

@@ -1,0 +1,6 @@
+(define-type S2 (scalar p q))
+(define f::(-> S2 S2))
+(define x::S2)
+(assert (/= (f x) p))
+(assert (/= (f x) q))
+(check)

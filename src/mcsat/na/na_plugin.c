@@ -449,8 +449,10 @@ void na_plugin_new_term_notify(plugin_t* plugin, term_t t, trail_token_t* prop) 
     prop->lemma(prop, ineq2);
     break;
   }
-  case UNINTERPRETED_TERM: {
-    // If scalar, add lemma
+  case UNINTERPRETED_TERM:
+  case APP_TERM: {
+    // If scalar, add lemma: an application of a function with a scalar range
+    // needs the same lemma as an uninterpreted constant of the scalar type
     type_kind_t type_kind = term_type_kind(terms, t);
     if (type_kind == SCALAR_TYPE) {
       // 0 <= t < type size
@@ -577,6 +579,13 @@ void na_plugin_new_term_notify(plugin_t* plugin, term_t t, trail_token_t* prop) 
       break;
     }
     case CONSTANT_TERM: {
+      // A scalar constant is a variable of the constraints that contain it.
+      // Register it now, so that its value enters the libpoly model when the
+      // trail assignment below is processed, also when a constraint that
+      // contains the constant is added after that.
+      if (!lp_data_variable_has_term(&na->lp_data, t)) {
+        lp_data_add_lp_variable(&na->lp_data, terms, t);
+      }
       // Propagate constant value
       int32_t int_value;
       _o_yices_scalar_const_value(t, &int_value);

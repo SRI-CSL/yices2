@@ -111,14 +111,27 @@ void mcsat_value_construct_from_constant_term(mcsat_value_t* t_value, term_table
     if (t == true_term || t == false_term) {
       mcsat_value_construct_bool(t_value, t == true_term);
     } else {
-      // scalar case
+      // scalar or uninterpreted constant
       int32_t int_value;
       _o_yices_scalar_const_value(t, &int_value);
-      rational_t q;
-      q_init(&q);
-      q_set32(&q, int_value);
-      mcsat_value_construct_rational(t_value, &q);
-      q_clear(&q);
+      if (term_type_kind(terms, t) == SCALAR_TYPE) {
+        // The NA plugin assigns scalar terms, with libpoly values. Use the same
+        // kind of value here: the equality graph keeps one value node per value
+        // and kind, so a rational value would make a second node for the index.
+        lp_rational_t rat_value;
+        lp_rational_construct_from_int(&rat_value, int_value, 1);
+        lp_value_t lp_value;
+        lp_value_construct(&lp_value, LP_VALUE_RATIONAL, &rat_value);
+        mcsat_value_construct_lp_value(t_value, &lp_value);
+        lp_value_destruct(&lp_value);
+        lp_rational_destruct(&rat_value);
+      } else {
+        rational_t q;
+        q_init(&q);
+        q_set32(&q, int_value);
+        mcsat_value_construct_rational(t_value, &q);
+        q_clear(&q);
+      }
     }
     break;
   }

@@ -1,0 +1,8 @@
+(define-type S3 (scalar sa sb sc))
+(define f::(-> S3 int))
+(define x::S3)
+(assert (= (f x) 1))
+(assert (= (f sa) 0))
+(check)
+(eval (= x sa))
+(eval (f sa))
